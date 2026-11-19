@@ -102,3 +102,36 @@ def save_coefficient_heatmap(coefficients: pd.DataFrame, path: Path) -> None:
     ax.set_ylabel("ACS predictor")
     ax.set_title("How Coefficients Change Across Regression Models")
     _finish_figure(path)
+
+
+def save_coefficient_paths(paths: pd.DataFrame, path: Path) -> None:
+    fig, axes = plt.subplots(1, 2, figsize=(11.2, 5.4), sharey=True)
+    for ax, model_name in zip(axes, ("Ridge", "Lasso"), strict=True):
+        subset = paths.loc[paths["model"].eq(model_name)]
+        for feature, feature_path in subset.groupby("feature", sort=False):
+            ax.plot(
+                feature_path["alpha"],
+                feature_path["coefficient"],
+                linewidth=1.35,
+                label=feature,
+            )
+        ax.axhline(0, color="#777777", linewidth=0.7)
+        ax.set_xscale("log")
+        ax.set_xlabel("Regularization strength (alpha)")
+        ax.set_title(f"{model_name} coefficient path")
+        ax.grid(alpha=0.16)
+        sns.despine(ax=ax)
+    axes[0].set_ylabel("Standardized coefficient")
+    handles, labels = axes[1].get_legend_handles_labels()
+    fig.legend(
+        handles,
+        labels,
+        loc="lower center",
+        bbox_to_anchor=(0.5, -0.12),
+        ncol=3,
+        fontsize=7.5,
+        frameon=False,
+    )
+    fig.suptitle("Coefficient Shrinkage as Regularization Increases", fontsize=14)
+    fig.subplots_adjust(bottom=0.28, top=0.86, wspace=0.08)
+    _finish_figure(path)

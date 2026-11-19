@@ -13,6 +13,8 @@ from monroe_ml.data import (
 )
 from monroe_ml.features import MODEL_FEATURES, prepare_modeling_frame
 from monroe_ml.models import (
+    compute_collinearity_diagnostics,
+    compute_regularization_paths,
     evaluate_classification,
     evaluate_regression_models,
     extract_logistic_coefficients,
@@ -22,6 +24,7 @@ from monroe_ml.spatial import compute_local_g
 from monroe_ml.visualization import (
     save_arrest_count_map,
     save_coefficient_heatmap,
+    save_coefficient_paths,
     save_gi_map,
     save_prediction_scatter,
     save_regression_metrics,
@@ -71,12 +74,26 @@ def main() -> None:
     )
 
     for model_name, predicted in regression.predictions.items():
-        modeling[f"pred_{model_name.lower().replace(' ', '_')}"] = predicted
+        prediction_name = model_name.lower().replace(" ", "_").replace("-", "_")
+        modeling[f"pred_{prediction_name}"] = predicted
     modeling["hotspot_probability"] = classification.predictions
 
     coefficients = extract_standardized_coefficients(
         regression.fitted_models, MODEL_FEATURES
     )
+    diagnostics = compute_collinearity_diagnostics(features)
+    coefficient_paths = compute_regularization_paths(
+        features,
+        modeling["gi_zscore"],
+    )
+    focus_features = [
+        "no_vehicle_available_pct",
+        "renter_occupied_pct",
+        "poverty_rate_pct",
+        "log_median_household_income_usd",
+        "bachelors_or_higher_pct",
+    ]
+    coefficient_focus = coefficients.set_index("feature").loc[focus_features].reset_index()
     logistic_coefficients = extract_logistic_coefficients(
         classification.fitted_model, MODEL_FEATURES
     )
@@ -85,9 +102,25 @@ def main() -> None:
     modeling.drop(columns="geometry").to_csv(data_dir / "tract_modeling_data.csv", index=False)
     modeling.to_parquet(data_dir / "tract_modeling_data.parquet", index=False)
     regression.metrics.to_csv(table_dir / "regression_metrics.csv", index=False)
+    regression.fold_metrics.to_csv(table_dir / "regression_fold_metrics.csv", index=False)
     classification.metrics.to_csv(table_dir / "classification_metrics.csv", index=False)
     coefficients.to_csv(table_dir / "regression_coefficients.csv", index=False)
+    coefficient_focus.to_csv(table_dir / "coefficient_focus.csv", index=False)
+    coefficient_paths.to_csv(table_dir / "coefficient_paths.csv", index=False)
+    diagnostics.vif.sort_values("vif", ascending=False).to_csv(
+        table_dir / "collinearity_diagnostics.csv", index=False
+    )
     logistic_coefficients.to_csv(table_dir / "logistic_coefficients.csv", index=False)
+
+    highest_vif = diagnostics.vif.sort_values("vif", ascending=False).iloc[0]
+    diagnostic_summary = {
+        "condition_number": diagnostics.condition_number,
+        "highest_vif_feature": str(highest_vif["feature"]),
+        "highest_vif": float(highest_vif["vif"]),
+    }
+    (table_dir / "diagnostic_summary.json").write_text(
+        json.dumps(diagnostic_summary, indent=2), encoding="utf-8"
+    )
 
     parameters = {
         "regression": regression.best_params,
@@ -122,6 +155,7 @@ def main() -> None:
         figure_dir / "best_model_scatter.png",
     )
     save_coefficient_heatmap(coefficients, figure_dir / "coefficient_heatmap.png")
+    save_coefficient_paths(coefficient_paths, figure_dir / "coefficient_paths.png")
 
     print(json.dumps(audit, indent=2))
     print(regression.metrics.to_string(index=False))
