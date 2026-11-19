@@ -11,6 +11,13 @@ import matplotlib.pyplot as plt
 
 COLORS = {"navy": "#16324F", "blue": "#2E86AB", "orange": "#F18F01", "red": "#C73E1D"}
 
+FEATURE_LABELS = {
+    "no_vehicle_available_pct": "No vehicle available",
+    "poverty_rate_pct": "Poverty rate",
+    "unemployment_rate_pct": "Unemployment rate",
+    "log_total_population": "Log total population",
+}
+
 
 def _finish_figure(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -65,6 +72,114 @@ def save_regression_metrics(metrics: pd.DataFrame, path: Path) -> None:
     ax.set_title("Regression Model Comparison")
     ax.grid(axis="x", alpha=0.2)
     sns.despine(ax=ax)
+    _finish_figure(path)
+
+
+def save_fold_rmse_plot(
+    fold_metrics: pd.DataFrame, pooled_metrics: pd.DataFrame, path: Path
+) -> None:
+    """Compare fold-level RMSE with the pooled out-of-fold RMSE."""
+    ordered = pooled_metrics.sort_values("rmse").reset_index(drop=True)
+    positions = {model: position for position, model in enumerate(ordered["model"])}
+    _fig, ax = plt.subplots(figsize=(8.6, 5.2))
+
+    fold_label_added = False
+    pooled_label_added = False
+    for row in ordered.itertuples(index=False):
+        values = fold_metrics.loc[fold_metrics["model"].eq(row.model), "rmse"]
+        y_position = positions[row.model]
+        ax.scatter(
+            values,
+            np.full(len(values), y_position),
+            s=38,
+            alpha=0.78,
+            color=COLORS["blue"],
+            edgecolors="white",
+            linewidths=0.4,
+            label="Individual outer folds" if not fold_label_added else None,
+            zorder=2,
+        )
+        fold_label_added = True
+        ax.scatter(
+            [row.rmse],
+            [y_position],
+            marker="D",
+            s=64,
+            color=COLORS["orange"],
+            edgecolors=COLORS["navy"],
+            linewidths=0.6,
+            label="Pooled out-of-fold RMSE" if not pooled_label_added else None,
+            zorder=3,
+        )
+        pooled_label_added = True
+
+    ax.set_yticks(range(len(ordered)), ordered["model"])
+    ax.invert_yaxis()
+    ax.set_xlabel("RMSE (lower is better)")
+    ax.set_title("Outer-Fold RMSE Distribution by Model")
+    ax.grid(axis="x", alpha=0.2)
+    ax.legend(loc="lower right", frameon=False, fontsize=9)
+    sns.despine(ax=ax)
+    _finish_figure(path)
+
+
+def save_selection_frequency(selection_frequency: pd.DataFrame, path: Path) -> None:
+    """Show how often each Forward-BIC feature was selected across outer folds."""
+    selected = selection_frequency.loc[selection_frequency["fold_count"].gt(0)].copy()
+    selected["label"] = selected["feature"].map(FEATURE_LABELS).fillna(
+        selected["feature"].str.replace("_", " ").str.title()
+    )
+    selected = selected.sort_values(["fold_count", "label"])
+    total_folds = int(selected["total_folds"].max())
+
+    _fig, ax = plt.subplots(figsize=(7.8, 4.5))
+    bars = ax.barh(selected["label"], selected["fold_count"], color=COLORS["blue"])
+    labels = [f"{int(value)}/{total_folds}" for value in selected["fold_count"]]
+    ax.bar_label(bars, labels=labels, padding=4, fontsize=9)
+    ax.set_xlim(0, total_folds + 0.65)
+    ax.set_xticks(range(total_folds + 1))
+    ax.set_xlabel("Number of outer folds selected")
+    ax.set_title("Forward-BIC Predictor Stability Across Outer Folds")
+    ax.grid(axis="x", alpha=0.2)
+    sns.despine(ax=ax)
+    _finish_figure(path)
+
+
+def save_residual_map(
+    tracts: gpd.GeoDataFrame,
+    residuals: pd.Series,
+    model_name: str,
+    path: Path,
+) -> None:
+    """Map observed minus out-of-fold predicted Gi* residuals."""
+    frame = tracts.copy()
+    frame["oof_residual"] = np.asarray(residuals)
+    limit = max(0.1, float(np.nanpercentile(np.abs(frame["oof_residual"]), 98)))
+
+    fig, ax = plt.subplots(figsize=(9, 9))
+    frame.plot(
+        column="oof_residual",
+        cmap="RdBu_r",
+        vmin=-limit,
+        vmax=limit,
+        linewidth=0.05,
+        edgecolor="white",
+        legend=True,
+        ax=ax,
+        legend_kwds={
+            "label": "Observed Gi* − predicted Gi*",
+            "shrink": 0.65,
+        },
+    )
+    ax.set_title(f"Out-of-Fold Residuals: {model_name}", fontsize=16, pad=12)
+    ax.set_axis_off()
+    fig.text(
+        0.5,
+        0.04,
+        "Red = underprediction; blue = overprediction",
+        ha="center",
+        fontsize=9,
+    )
     _finish_figure(path)
 
 

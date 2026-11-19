@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 import argparse
 import json
+from collections import Counter
 from pathlib import Path
+
+import pandas as pd
 
 from monroe_ml.config import load_config
 from monroe_ml.data import (
@@ -25,9 +28,12 @@ from monroe_ml.visualization import (
     save_arrest_count_map,
     save_coefficient_heatmap,
     save_coefficient_paths,
+    save_fold_rmse_plot,
     save_gi_map,
     save_prediction_scatter,
     save_regression_metrics,
+    save_residual_map,
+    save_selection_frequency,
 )
 
 
@@ -98,11 +104,42 @@ def main() -> None:
         classification.fitted_model, MODEL_FEATURES
     )
     best_model = str(regression.metrics.iloc[0]["model"])
+    model_order = regression.metrics["model"].tolist()
+    fold_rmse_table = (
+        regression.fold_metrics.pivot(index="model", columns="fold", values="rmse")
+        .reindex(model_order)
+        .reset_index()
+        .rename(columns={fold: f"fold_{fold}" for fold in range(1, 6)})
+    )
+    forward_outer_folds = regression.best_params["Forward-BIC OLS"]["outer_folds"]
+    selection_counts = Counter(
+        feature
+        for fold in forward_outer_folds
+        for feature in fold.get("selected_features", [])
+    )
+    selection_frequency = pd.DataFrame(
+        [
+            {
+                "feature": feature,
+                "fold_count": selection_counts[feature],
+                "total_folds": len(forward_outer_folds),
+            }
+            for feature in MODEL_FEATURES
+            if selection_counts[feature] > 0
+        ]
+    ).sort_values(["fold_count", "feature"], ascending=[False, True])
+    modeling["best_model_oof_residual"] = (
+        modeling["gi_zscore"] - regression.predictions[best_model]
+    )
 
     modeling.drop(columns="geometry").to_csv(data_dir / "tract_modeling_data.csv", index=False)
     modeling.to_parquet(data_dir / "tract_modeling_data.parquet", index=False)
     regression.metrics.to_csv(table_dir / "regression_metrics.csv", index=False)
     regression.fold_metrics.to_csv(table_dir / "regression_fold_metrics.csv", index=False)
+    fold_rmse_table.to_csv(table_dir / "regression_fold_rmse_table.csv", index=False)
+    selection_frequency.to_csv(
+        table_dir / "forward_bic_selection_frequency.csv", index=False
+    )
     classification.metrics.to_csv(table_dir / "classification_metrics.csv", index=False)
     coefficients.to_csv(table_dir / "regression_coefficients.csv", index=False)
     coefficient_focus.to_csv(table_dir / "coefficient_focus.csv", index=False)
@@ -148,11 +185,26 @@ def main() -> None:
     save_arrest_count_map(tract_data, figure_dir / "arrest_count_map.png")
     save_gi_map(tract_data, figure_dir / "gi_zscore_map.png")
     save_regression_metrics(regression.metrics, figure_dir / "regression_metrics.png")
+    save_fold_rmse_plot(
+        regression.fold_metrics,
+        regression.metrics,
+        figure_dir / "regression_fold_rmse.png",
+    )
     save_prediction_scatter(
         modeling["gi_zscore"],
         regression.predictions[best_model],
         best_model,
         figure_dir / "best_model_scatter.png",
+    )
+    save_residual_map(
+        modeling,
+        modeling["best_model_oof_residual"],
+        best_model,
+        figure_dir / "best_model_residual_map.png",
+    )
+    save_selection_frequency(
+        selection_frequency,
+        figure_dir / "forward_bic_selection_frequency.png",
     )
     save_coefficient_heatmap(coefficients, figure_dir / "coefficient_heatmap.png")
     save_coefficient_paths(coefficient_paths, figure_dir / "coefficient_paths.png")
