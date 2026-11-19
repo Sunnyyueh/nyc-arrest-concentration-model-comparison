@@ -2,7 +2,8 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
-from sklearn.base import BaseEstimator
+import statsmodels.api as sm
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.decomposition import PCA
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, LogisticRegression, Ridge
@@ -24,6 +25,8 @@ from sklearn.model_selection import (
 )
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
+from sklearn.utils.validation import check_array, check_is_fitted, check_X_y
+from statsmodels.stats.outliers_influence import variance_inflation_factor
 
 
 @dataclass
@@ -40,6 +43,101 @@ class ClassificationEvaluation:
     predictions: pd.Series
     best_params: dict
     fitted_model: BaseEstimator
+
+
+@dataclass
+class CollinearityDiagnostics:
+    vif: pd.DataFrame
+    condition_number: float
+
+
+class ForwardBICSelector(TransformerMixin, BaseEstimator):
+    """Select columns by greedy forward minimization of OLS BIC."""
+
+    def __init__(self, min_features: int = 1, tolerance: float = 1e-8) -> None:
+        self.min_features = min_features
+        self.tolerance = tolerance
+
+    def fit(self, X, y):
+        features, target = check_X_y(X, y, ensure_all_finite=True)
+        if self.min_features < 1:
+            raise ValueError("min_features must be at least 1")
+        if self.min_features > features.shape[1]:
+            raise ValueError("min_features cannot exceed the number of columns")
+
+        selected: list[int] = []
+        remaining = list(range(features.shape[1]))
+        current_bic = float(sm.OLS(target, np.ones((len(target), 1))).fit().bic)
+
+        while remaining:
+            candidates: list[tuple[float, int]] = []
+            for index in remaining:
+                columns = [*selected, index]
+                design = sm.add_constant(features[:, columns], has_constant="add")
+                bic = float(sm.OLS(target, design).fit().bic)
+                candidates.append((bic, index))
+
+            best_bic, best_index = min(candidates, key=lambda item: item[0])
+            must_add = len(selected) < self.min_features
+            if not must_add and best_bic >= current_bic - self.tolerance:
+                break
+            selected.append(best_index)
+            remaining.remove(best_index)
+            current_bic = best_bic
+
+        self.selected_indices_ = np.asarray(selected, dtype=int)
+        self.n_features_in_ = features.shape[1]
+        self.bic_ = current_bic
+        return self
+
+    def transform(self, X):
+        check_is_fitted(self, "selected_indices_")
+        features = check_array(X, ensure_all_finite=True)
+        if features.shape[1] != self.n_features_in_:
+            raise ValueError("X has a different number of columns than the fitted data")
+        return features[:, self.selected_indices_]
+
+
+def _standardized_matrix(features: pd.DataFrame) -> np.ndarray:
+    imputed = SimpleImputer(strategy="median").fit_transform(features)
+    return StandardScaler().fit_transform(imputed)
+
+
+def compute_collinearity_diagnostics(features: pd.DataFrame) -> CollinearityDiagnostics:
+    """Calculate VIF and the standardized cross-product condition number."""
+    standardized = _standardized_matrix(features)
+    vif_values = [
+        float(variance_inflation_factor(standardized, column))
+        for column in range(standardized.shape[1])
+    ]
+    vif = pd.DataFrame({"feature": list(features.columns), "vif": vif_values})
+    condition_number = float(np.linalg.cond(standardized.T @ standardized))
+    return CollinearityDiagnostics(vif=vif, condition_number=condition_number)
+
+
+def compute_regularization_paths(
+    features: pd.DataFrame,
+    target: pd.Series,
+    alphas: np.ndarray | None = None,
+) -> pd.DataFrame:
+    """Fit standardized Ridge and Lasso paths for coefficient interpretation."""
+    alpha_values = np.logspace(-4, 3, 30) if alphas is None else np.asarray(alphas)
+    standardized = _standardized_matrix(features)
+    rows: list[dict[str, str | float]] = []
+    for model_name, model_type in (("Ridge", Ridge), ("Lasso", Lasso)):
+        for alpha in alpha_values:
+            model = model_type(alpha=float(alpha), max_iter=20_000)
+            model.fit(standardized, target)
+            rows.extend(
+                {
+                    "model": model_name,
+                    "alpha": float(alpha),
+                    "feature": feature,
+                    "coefficient": float(coefficient),
+                }
+                for feature, coefficient in zip(features.columns, model.coef_, strict=True)
+            )
+    return pd.DataFrame(rows)
 
 
 def extract_standardized_coefficients(
