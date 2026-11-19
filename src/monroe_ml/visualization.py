@@ -61,7 +61,7 @@ def save_regression_metrics(metrics: pd.DataFrame, path: Path) -> None:
     _fig, ax = plt.subplots(figsize=(8.2, 4.8))
     bars = ax.barh(ordered["model"], ordered["rmse"], color=COLORS["blue"])
     ax.bar_label(bars, fmt="%.3f", padding=4, fontsize=9)
-    ax.set_xlabel("Grouped 5-fold CV RMSE (lower is better)")
+    ax.set_xlabel("Nested NTA-grouped outer-fold RMSE (lower is better)")
     ax.set_title("Regression Model Comparison")
     ax.grid(axis="x", alpha=0.2)
     sns.despine(ax=ax)

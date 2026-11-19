@@ -19,6 +19,21 @@ LIGHT_BLUE = "EAF3F7"
 LIGHT_GRAY = "F4F5F6"
 BORDER_GRAY = "D9D9D9"
 TEXT_GRAY = RGBColor(89, 99, 110)
+FEATURE_LABELS = {
+    "log_total_population": "Log population",
+    "median_age_years": "Median age",
+    "log_median_household_income_usd": "Log household income",
+    "unemployment_rate_pct": "Unemployment",
+    "poverty_rate_pct": "Poverty",
+    "bachelors_or_higher_pct": "Bachelor's or higher",
+    "foreign_born_pct": "Foreign born",
+    "public_transit_commute_pct": "Public-transit commute",
+    "housing_vacancy_pct": "Housing vacancy",
+    "renter_occupied_pct": "Renter occupied",
+    "no_vehicle_available_pct": "No vehicle available",
+    "log_median_gross_rent_usd": "Log gross rent",
+    "gini_index": "Gini index",
+}
 
 
 def set_run_font(run, name: str = "Arial", size: float | None = None) -> None:
@@ -456,6 +471,8 @@ def add_figure(doc: Document, marker: str) -> None:
         width = 4.6
     if "scatter" in filename:
         width = 5.4
+    if "coefficient_paths" in filename:
+        width = 6.5
     paragraph = doc.add_paragraph()
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
     paragraph.paragraph_format.space_before = Pt(5)
@@ -486,16 +503,59 @@ def add_named_table(doc: Document, name: str) -> None:
         add_table(doc, rows, [4.2, 1.55], "Table 1. Data-processing and merge audit.")
     elif name == "regression":
         frame = pd.read_csv(table_dir / "regression_metrics.csv")
-        rows = [["Model", "RMSE", "MAE", "R²"]]
+        rows = [["Model", "RMSE", "Fold SD", "MAE", "R²", "Complexity"]]
         rows.extend(
-            [row.model, f"{row.rmse:.3f}", f"{row.mae:.3f}", f"{row.r2:.3f}"]
+            [
+                row.model,
+                f"{row.rmse:.3f}",
+                f"{row.rmse_sd:.3f}",
+                f"{row.mae:.3f}",
+                f"{row.r2:.3f}",
+                row.complexity,
+            ]
             for row in frame.itertuples()
         )
         add_table(
             doc,
             rows,
-            [2.8, 1.05, 1.05, 1.05],
-            "Table 2. Pooled out-of-fold regression performance under NTA-grouped five-fold cross-validation.",
+            [1.65, 0.72, 0.72, 0.72, 0.65, 1.25],
+            "Table 2. Nested NTA-grouped out-of-fold regression performance. Fold SD is the standard deviation of the five outer-fold RMSE values.",
+        )
+    elif name == "diagnostics":
+        frame = pd.read_csv(table_dir / "collinearity_diagnostics.csv").head(6)
+        summary = json.loads(
+            (table_dir / "diagnostic_summary.json").read_text(encoding="utf-8")
+        )
+        rows = [["Diagnostic item", "Value"]]
+        rows.extend(
+            [FEATURE_LABELS.get(row.feature, row.feature), f"VIF {row.vif:.2f}"]
+            for row in frame.itertuples()
+        )
+        rows.append(
+            ["Standardized XᵀX condition number", f"{summary['condition_number']:.2f}"]
+        )
+        add_table(
+            doc,
+            rows,
+            [4.15, 1.55],
+            "Table 3. Collinearity diagnostics. The six largest VIF values are shown.",
+        )
+    elif name == "coefficient_comparison":
+        frame = pd.read_csv(table_dir / "coefficient_focus.csv")
+        models = ["Full OLS", "Forward-BIC OLS", "Ridge", "Lasso", "Elastic Net"]
+        rows = [["Predictor", *models]]
+        rows.extend(
+            [
+                FEATURE_LABELS.get(row["feature"], row["feature"]),
+                *(f"{row[model]:.3f}" for model in models),
+            ]
+            for _, row in frame.iterrows()
+        )
+        add_table(
+            doc,
+            rows,
+            [1.65, 0.78, 1.05, 0.72, 0.72, 0.9],
+            "Table 4. Selected standardized coefficients from the full-data descriptive fits. Zero indicates exclusion by a sparse model.",
         )
     elif name == "classification":
         row = pd.read_csv(table_dir / "classification_metrics.csv").iloc[0]
@@ -514,7 +574,7 @@ def add_named_table(doc: Document, name: str) -> None:
             doc,
             rows,
             [1.75, 0.9, 0.9, 0.9, 0.8, 0.65],
-            "Table 3. Hotspot classification results at a 0.5 probability threshold.",
+            "Table 5. Hotspot classification results at a 0.5 probability threshold.",
         )
     else:
         raise ValueError(f"Unknown report table: {name}")
@@ -534,7 +594,7 @@ def add_title_page(doc: Document) -> None:
         style="Subtitle",
     )
     doc.add_paragraph("")
-    for line in ("Sunny Yueh", "CS655 Final Project", "Simplified Core Analysis", "November 2026"):
+    for line in ("Sunny Yueh", "CS655 Final Project", "Nested Model Comparison", "November 2026"):
         paragraph = doc.add_paragraph()
         paragraph.paragraph_format.space_after = Pt(2)
         run = paragraph.add_run(line)
@@ -549,7 +609,7 @@ def add_title_page(doc: Document) -> None:
     set_run_font(run, size=10.5)
     for line in (
         "2025 NYPD arrests and 2020-2024 ACS tract characteristics",
-        "Local Gi* targets, grouped cross-validation, and six course models",
+        "Nested grouped validation, seven regressions, and a secondary classifier",
     ):
         paragraph = doc.add_paragraph()
         paragraph.paragraph_format.space_after = Pt(1)
@@ -643,7 +703,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        default=ROOT / "output" / "docx" / "NYC_Arrest_Hotspot_Final_Project_Editable.docx",
+        default=ROOT / "output" / "docx" / "NYC_Arrest_Hotspot_Final_Project_Revised.docx",
     )
     return parser.parse_args()
 

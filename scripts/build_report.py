@@ -32,6 +32,21 @@ BLUE = colors.HexColor("#2E86AB")
 LIGHT_BLUE = colors.HexColor("#EAF3F7")
 LIGHT_GRAY = colors.HexColor("#F2F4F5")
 MID_GRAY = colors.HexColor("#66717E")
+FEATURE_LABELS = {
+    "log_total_population": "Log population",
+    "median_age_years": "Median age",
+    "log_median_household_income_usd": "Log household income",
+    "unemployment_rate_pct": "Unemployment",
+    "poverty_rate_pct": "Poverty",
+    "bachelors_or_higher_pct": "Bachelor's or higher",
+    "foreign_born_pct": "Foreign born",
+    "public_transit_commute_pct": "Public-transit commute",
+    "housing_vacancy_pct": "Housing vacancy",
+    "renter_occupied_pct": "Renter occupied",
+    "no_vehicle_available_pct": "No vehicle available",
+    "log_median_gross_rent_usd": "Log gross rent",
+    "gini_index": "Gini index",
+}
 
 
 def register_fonts() -> None:
@@ -227,13 +242,46 @@ def table_flowable(name: str, styles: dict[str, ParagraphStyle]) -> KeepTogether
         widths = [3.65 * inch, 1.8 * inch]
     elif name == "regression":
         frame = pd.read_csv(table_dir / "regression_metrics.csv")
-        rows = [["Model", "RMSE", "MAE", "R²"]]
+        rows = [["Model", "RMSE", "Fold SD", "MAE", "R²", "Complexity"]]
         rows.extend(
-            [row.model, f"{row.rmse:.3f}", f"{row.mae:.3f}", f"{row.r2:.3f}"]
+            [
+                row.model,
+                f"{row.rmse:.3f}",
+                f"{row.rmse_sd:.3f}",
+                f"{row.mae:.3f}",
+                f"{row.r2:.3f}",
+                row.complexity,
+            ]
             for row in frame.itertuples()
         )
-        caption = "Table 2. Pooled out-of-fold regression performance under NTA-grouped five-fold cross-validation."
-        widths = [2.25 * inch, 1.05 * inch, 1.05 * inch, 1.05 * inch]
+        caption = "Table 2. Nested NTA-grouped out-of-fold regression performance."
+        widths = [1.5 * inch, 0.65 * inch, 0.65 * inch, 0.65 * inch, 0.6 * inch, 1.2 * inch]
+    elif name == "diagnostics":
+        frame = pd.read_csv(table_dir / "collinearity_diagnostics.csv").head(6)
+        summary = pd.read_json(table_dir / "diagnostic_summary.json", typ="series")
+        rows = [["Diagnostic item", "Value"]]
+        rows.extend(
+            [FEATURE_LABELS.get(row.feature, row.feature), f"VIF {row.vif:.2f}"]
+            for row in frame.itertuples()
+        )
+        rows.append(
+            ["Standardized XᵀX condition number", f"{summary['condition_number']:.2f}"]
+        )
+        caption = "Table 3. Collinearity diagnostics. The six largest VIF values are shown."
+        widths = [3.8 * inch, 1.5 * inch]
+    elif name == "coefficient_comparison":
+        frame = pd.read_csv(table_dir / "coefficient_focus.csv")
+        models = ["Full OLS", "Forward-BIC OLS", "Ridge", "Lasso", "Elastic Net"]
+        rows = [["Predictor", *models]]
+        rows.extend(
+            [
+                FEATURE_LABELS.get(row["feature"], row["feature"]),
+                *(f"{row[model]:.3f}" for model in models),
+            ]
+            for _, row in frame.iterrows()
+        )
+        caption = "Table 4. Selected standardized coefficients from full-data descriptive fits."
+        widths = [1.45 * inch, 0.75 * inch, 0.95 * inch, 0.65 * inch, 0.65 * inch, 0.85 * inch]
     elif name == "classification":
         row = pd.read_csv(table_dir / "classification_metrics.csv").iloc[0]
         rows = [
@@ -247,7 +295,7 @@ def table_flowable(name: str, styles: dict[str, ParagraphStyle]) -> KeepTogether
                 f"{row.f1:.3f}",
             ],
         ]
-        caption = "Table 3. Hotspot classification results at a 0.5 probability threshold."
+        caption = "Table 5. Hotspot classification results at a 0.5 probability threshold."
         widths = [1.85 * inch, 0.8 * inch, 0.8 * inch, 0.8 * inch, 0.8 * inch, 0.65 * inch]
     else:
         raise ValueError(f"Unknown report table: {name}")
@@ -302,12 +350,12 @@ def title_page(styles: dict[str, ParagraphStyle]) -> list:
         Spacer(1, 0.45 * inch),
         Paragraph("Sunny Yueh", styles["meta"]),
         Paragraph("CS655 Final Project", styles["meta"]),
-        Paragraph("Simplified Core Analysis", styles["meta"]),
+        Paragraph("Nested Model Comparison", styles["meta"]),
         Paragraph("November 2026", styles["meta"]),
         Spacer(1, 1.2 * inch),
         Paragraph(
             "<b>Study design</b><br/>2025 NYPD arrests + 2020–2024 ACS tract characteristics<br/>"
-            "Local Gi* targets + grouped cross-validation + six course models",
+            "Nested grouped validation + seven regressions + a secondary classifier",
             ParagraphStyle(
                 "TitleBox",
                 parent=styles["body"],

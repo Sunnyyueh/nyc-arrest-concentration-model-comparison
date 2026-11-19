@@ -7,7 +7,8 @@ treated as records of police activity, not as a direct measure of all crime.
 
 ## Core models
 
-- Ordinary least squares
+- Mean-only prediction baseline
+- Full ordinary least squares and Forward-BIC OLS
 - Ridge, Lasso, and Elastic Net
 - Principal-components regression
 - Logistic regression for hotspot classification
@@ -45,7 +46,7 @@ Build the editable Word version from the same report source:
 ```
 
 The Word document is written to
-`output/docx/NYC_Arrest_Hotspot_Final_Project_Editable.docx`.
+`output/docx/NYC_Arrest_Hotspot_Final_Project_Revised.docx`.
 
 ## Validation
 
@@ -56,8 +57,9 @@ The Word document is written to
 
 ## Current scope
 
-This is the simplified core analysis. It includes five regression models,
-regularized logistic regression, NTA-grouped cross-validation, maps, model
-interpretation, and a reproducible report. The report explicitly lists nested
-cross-validation, forward-BIC selection, clustering, residual spatial tests,
-and target-sensitivity analyses as extensions for the full version.
+This version includes seven regression specifications, nested NTA-grouped
+cross-validation for tuned regression models, Forward-BIC selection, VIF and
+condition-number diagnostics, coefficient paths, a secondary regularized
+logistic classifier, maps, and a reproducible editable report. Residual spatial
+tests, land-use features, classifier calibration, and target-sensitivity
+analyses remain possible extensions.
