@@ -3,8 +3,9 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
-from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.decomposition import PCA
+from sklearn.dummy import DummyRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, LogisticRegression, Ridge
 from sklearn.metrics import (
@@ -32,6 +33,7 @@ from statsmodels.stats.outliers_influence import variance_inflation_factor
 @dataclass
 class RegressionEvaluation:
     metrics: pd.DataFrame
+    fold_metrics: pd.DataFrame
     predictions: pd.DataFrame
     best_params: dict[str, dict]
     fitted_models: dict[str, BaseEstimator]
@@ -146,9 +148,16 @@ def extract_standardized_coefficients(
     """Return coefficients on the standardized feature scale, including PCR back-projection."""
     result: dict[str, np.ndarray | list[str]] = {"feature": feature_names}
     for name, fitted in fitted_models.items():
+        if name == "Mean Baseline":
+            continue
         coefficients = np.asarray(fitted.named_steps["model"].coef_).reshape(-1)
         if "pca" in fitted.named_steps:
             coefficients = fitted.named_steps["pca"].components_.T @ coefficients
+        if "selector" in fitted.named_steps:
+            selected = fitted.named_steps["selector"].selected_indices_
+            expanded = np.zeros(len(feature_names))
+            expanded[selected] = coefficients
+            coefficients = expanded
         result[name] = coefficients
     return pd.DataFrame(result)
 
@@ -174,7 +183,18 @@ def _regression_specs(compact: bool) -> dict[str, tuple[Pipeline, dict]]:
     sparse_alpha = [0.01] if compact else [0.001, 0.01, 0.05, 0.1]
     components = [4] if compact else [4, 6, 8, 10, 12]
     return {
-        "OLS": (Pipeline([*_base_steps(), ("model", LinearRegression())]), {}),
+        "Mean Baseline": (Pipeline([("model", DummyRegressor(strategy="mean"))]), {}),
+        "Full OLS": (Pipeline([*_base_steps(), ("model", LinearRegression())]), {}),
+        "Forward-BIC OLS": (
+            Pipeline(
+                [
+                    *_base_steps(),
+                    ("selector", ForwardBICSelector()),
+                    ("model", LinearRegression()),
+                ]
+            ),
+            {},
+        ),
         "Ridge": (
             Pipeline([*_base_steps(), ("model", Ridge())]),
             {"model__alpha": regularization},
@@ -203,51 +223,139 @@ def _regression_specs(compact: bool) -> dict[str, tuple[Pipeline, dict]]:
     }
 
 
+def _fit_regression_estimator(
+    pipeline: Pipeline,
+    grid_values: dict,
+    features: pd.DataFrame,
+    target: pd.Series,
+    groups: pd.Series,
+    inner_splits: int,
+) -> tuple[BaseEstimator, dict]:
+    if not grid_values:
+        estimator = clone(pipeline).fit(features, target)
+        return estimator, {}
+
+    available_groups = int(pd.Series(groups).nunique())
+    folds = GroupKFold(n_splits=min(inner_splits, available_groups))
+    search = GridSearchCV(
+        clone(pipeline),
+        param_grid=grid_values,
+        scoring="neg_root_mean_squared_error",
+        cv=folds,
+        n_jobs=-1,
+    )
+    search.fit(features, target, groups=groups)
+    return search.best_estimator_, dict(search.best_params_)
+
+
+def _model_complexity(name: str, fitted: BaseEstimator, feature_count: int) -> str:
+    if name == "Mean Baseline":
+        return "1 mean"
+    if name == "Forward-BIC OLS":
+        count = len(fitted.named_steps["selector"].selected_indices_)
+        return f"{count} predictors"
+    if name in {"Lasso", "Elastic Net"}:
+        coefficients = np.asarray(fitted.named_steps["model"].coef_).reshape(-1)
+        return f"{int(np.count_nonzero(np.abs(coefficients) > 1e-10))} nonzero"
+    if name == "PCR":
+        return f"{int(fitted.named_steps['pca'].n_components_)} components"
+    return f"{feature_count} predictors"
+
+
+def _selection_details(
+    name: str,
+    fitted: BaseEstimator,
+    feature_names: list[str],
+) -> dict[str, list[str]]:
+    if name != "Forward-BIC OLS":
+        return {}
+    selected = fitted.named_steps["selector"].selected_indices_
+    return {"selected_features": [feature_names[index] for index in selected]}
+
+
 def evaluate_regression_models(
     features: pd.DataFrame,
     target: pd.Series,
     groups: pd.Series,
     n_splits: int = 5,
+    inner_splits: int = 3,
     compact_grid: bool = False,
 ) -> RegressionEvaluation:
     folds = GroupKFold(n_splits=n_splits)
     rows: list[dict] = []
+    fold_rows: list[dict] = []
     predictions: dict[str, np.ndarray] = {}
     best_params: dict[str, dict] = {}
     fitted_models: dict[str, BaseEstimator] = {}
+    feature_names = list(features.columns)
 
     for name, (pipeline, grid_values) in _regression_specs(compact_grid).items():
-        search = GridSearchCV(
+        predicted = np.full(len(features), np.nan)
+        outer_parameters: list[dict] = []
+        for fold_number, (train_index, test_index) in enumerate(
+            folds.split(features, target, groups), start=1
+        ):
+            train_features = features.iloc[train_index]
+            train_target = target.iloc[train_index]
+            train_groups = groups.iloc[train_index]
+            estimator, parameters = _fit_regression_estimator(
+                pipeline,
+                grid_values,
+                train_features,
+                train_target,
+                train_groups,
+                inner_splits,
+            )
+            fold_prediction = estimator.predict(features.iloc[test_index])
+            predicted[test_index] = fold_prediction
+            selection = _selection_details(name, estimator, feature_names)
+            outer_parameters.append({**parameters, **selection})
+            fold_rows.append(
+                {
+                    "model": name,
+                    "fold": fold_number,
+                    "rmse": float(
+                        np.sqrt(mean_squared_error(target.iloc[test_index], fold_prediction))
+                    ),
+                }
+            )
+
+        fitted, full_parameters = _fit_regression_estimator(
             pipeline,
-            param_grid=grid_values,
-            scoring="neg_root_mean_squared_error",
-            cv=folds,
-            n_jobs=-1,
-        )
-        search.fit(features, target, groups=groups)
-        predicted = cross_val_predict(
-            search.best_estimator_,
+            grid_values,
             features,
             target,
-            groups=groups,
-            cv=folds,
-            n_jobs=-1,
+            groups,
+            inner_splits,
         )
+        full_parameters = {
+            **full_parameters,
+            **_selection_details(name, fitted, feature_names),
+        }
         predictions[name] = predicted
-        best_params[name] = search.best_params_
-        fitted_models[name] = search.best_estimator_
+        best_params[name] = {
+            "full_fit": full_parameters,
+            "outer_folds": outer_parameters,
+        }
+        fitted_models[name] = fitted
+        model_fold_rmse = [
+            row["rmse"] for row in fold_rows if row["model"] == name
+        ]
         rows.append(
             {
                 "model": name,
                 "rmse": float(np.sqrt(mean_squared_error(target, predicted))),
+                "rmse_sd": float(np.std(model_fold_rmse, ddof=1)),
                 "mae": float(mean_absolute_error(target, predicted)),
                 "r2": float(r2_score(target, predicted)),
+                "complexity": _model_complexity(name, fitted, len(feature_names)),
             }
         )
 
     metrics = pd.DataFrame(rows).sort_values("rmse").reset_index(drop=True)
     return RegressionEvaluation(
         metrics=metrics,
+        fold_metrics=pd.DataFrame(fold_rows),
         predictions=pd.DataFrame(predictions, index=features.index),
         best_params=best_params,
         fitted_models=fitted_models,

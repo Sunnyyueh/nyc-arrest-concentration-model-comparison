@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 import pandas as pd
 
@@ -91,9 +93,23 @@ def test_regression_evaluation_returns_all_course_models() -> None:
         compact_grid=True,
     )
 
-    assert set(result.metrics["model"]) == {"OLS", "Ridge", "Lasso", "Elastic Net", "PCR"}
-    assert result.predictions.shape == (len(prepared), 5)
-    assert np.isfinite(result.metrics[["rmse", "mae", "r2"]].to_numpy()).all()
+    expected = {
+        "Mean Baseline",
+        "Full OLS",
+        "Forward-BIC OLS",
+        "Ridge",
+        "Lasso",
+        "Elastic Net",
+        "PCR",
+    }
+    assert set(result.metrics["model"]) == expected
+    assert result.predictions.shape == (len(prepared), len(expected))
+    assert np.isfinite(
+        result.metrics[["rmse", "rmse_sd", "mae", "r2"]].to_numpy()
+    ).all()
+    assert set(result.metrics["complexity"].astype(str))
+    assert result.fold_metrics.groupby("model").size().eq(3).all()
+    json.dumps(result.best_params)
 
 
 def test_classification_evaluation_returns_probabilities_and_auc() -> None:
@@ -112,7 +128,7 @@ def test_classification_evaluation_returns_probabilities_and_auc() -> None:
     assert 0 <= result.metrics.loc[0, "roc_auc"] <= 1
 
 
-def test_extract_standardized_coefficients_handles_pcr() -> None:
+def test_extract_standardized_coefficients_handles_selection_and_pcr() -> None:
     prepared = prepare_modeling_frame(_synthetic_frame())
     result = evaluate_regression_models(
         prepared[MODEL_FEATURES],
@@ -124,5 +140,15 @@ def test_extract_standardized_coefficients_handles_pcr() -> None:
 
     coefficients = extract_standardized_coefficients(result.fitted_models, MODEL_FEATURES)
 
-    assert coefficients.shape == (len(MODEL_FEATURES), 6)
-    assert set(coefficients.columns) == {"feature", "OLS", "Ridge", "Lasso", "Elastic Net", "PCR"}
+    expected = {
+        "feature",
+        "Full OLS",
+        "Forward-BIC OLS",
+        "Ridge",
+        "Lasso",
+        "Elastic Net",
+        "PCR",
+    }
+    assert coefficients.shape == (len(MODEL_FEATURES), len(expected))
+    assert set(coefficients.columns) == expected
+    assert "Mean Baseline" not in coefficients.columns
