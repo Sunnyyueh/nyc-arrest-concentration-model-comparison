@@ -91,7 +91,7 @@ def test_load_config_resolves_paths_and_seed(tmp_path: Path) -> None:
 
 - [ ] **Step 2: Run the test and confirm the module is missing**
 
-Run: `pytest tests/test_config.py -v`  
+Run: `pytest tests/test_config.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'monroe_ml'`.
 
 - [ ] **Step 3: Create package metadata and dependency groups**
@@ -246,7 +246,7 @@ The full design is in
 
 - [ ] **Step 8: Install and verify the foundation**
 
-Run: `python -m pip install -e '.[dev]' && pytest tests/test_config.py -v && ruff check src tests`  
+Run: `python -m pip install -e '.[dev]' && pytest tests/test_config.py -v && ruff check src tests`
 Expected: configuration test PASS and Ruff reports no errors.
 
 - [ ] **Step 9: Commit the foundation**
@@ -305,7 +305,7 @@ def test_validate_acs_rejects_out_of_range_percentage() -> None:
 
 - [ ] **Step 2: Run the tests and confirm missing functions**
 
-Run: `pytest tests/test_data.py -v`  
+Run: `pytest tests/test_data.py -v`
 Expected: FAIL during import from `monroe_ml.data`.
 
 - [ ] **Step 3: Implement chunked arrests loading and coordinate validation**
@@ -450,7 +450,7 @@ def test_build_data_audit_accepts_documented_counts() -> None:
 
 - [ ] **Step 6: Run focused and full tests**
 
-Run: `pytest tests/test_data.py -v && pytest -q`  
+Run: `pytest tests/test_data.py -v && pytest -q`
 Expected: all tests PASS.
 
 - [ ] **Step 7: Commit the validated loaders**
@@ -505,7 +505,7 @@ def test_compute_rate_returns_nan_for_zero_population() -> None:
 
 - [ ] **Step 2: Run tests and confirm failure**
 
-Run: `pytest tests/test_spatial.py -v`  
+Run: `pytest tests/test_spatial.py -v`
 Expected: FAIL during import from `monroe_ml.spatial`.
 
 - [ ] **Step 3: Implement point creation and tract aggregation with an auditable join**
@@ -606,7 +606,7 @@ def compute_rate(counts: pd.Series, population: pd.Series) -> pd.Series:
 
 - [ ] **Step 6: Add deterministic target tests and run the suite**
 
-Run: `pytest tests/test_spatial.py -v && pytest -q`  
+Run: `pytest tests/test_spatial.py -v && pytest -q`
 Expected: toy aggregation, rate handling, island repair, and repeat-seed Gi* tests PASS.
 
 - [ ] **Step 7: Commit target construction**
@@ -662,7 +662,7 @@ def test_numeric_imputer_uses_training_median_only() -> None:
 
 - [ ] **Step 2: Run tests and confirm failure**
 
-Run: `pytest tests/test_features.py -v`  
+Run: `pytest tests/test_features.py -v`
 Expected: FAIL during import from `monroe_ml.features`.
 
 - [ ] **Step 3: Implement deterministic engineered features and cohort rules**
@@ -737,7 +737,7 @@ def make_pcr_preprocessor(numeric=NUMERIC_FEATURES, categorical=CATEGORICAL_FEAT
 
 - [ ] **Step 5: Run all feature tests and commit**
 
-Run: `pytest tests/test_features.py -v && pytest -q`  
+Run: `pytest tests/test_features.py -v && pytest -q`
 Expected: cohort, group, transformation, and train-only imputation tests PASS.
 
 ```bash
@@ -785,7 +785,7 @@ def test_forward_bic_selects_strong_signal() -> None:
 
 - [ ] **Step 2: Run tests and confirm failure**
 
-Run: `pytest tests/test_models.py -v`  
+Run: `pytest tests/test_models.py -v`
 Expected: FAIL during import from `monroe_ml.models`.
 
 - [ ] **Step 3: Implement the sklearn-compatible BIC estimator**
@@ -893,7 +893,7 @@ def logistic_spec(class_weight=None) -> ModelSpec:
 
 - [ ] **Step 5: Run model tests and commit**
 
-Run: `pytest tests/test_models.py -v && pytest -q`  
+Run: `pytest tests/test_models.py -v && pytest -q`
 Expected: required model registry and synthetic BIC selection tests PASS.
 
 ```bash
@@ -938,7 +938,7 @@ def test_grouped_evaluation_covers_each_row_once() -> None:
 
 - [ ] **Step 2: Run the test and confirm failure**
 
-Run: `pytest tests/test_evaluation.py -v`  
+Run: `pytest tests/test_evaluation.py -v`
 Expected: FAIL because `evaluate_regression` does not exist.
 
 - [ ] **Step 3: Implement metric helpers and result containers**
@@ -1027,7 +1027,7 @@ def assert_complete_oof(predictions: pd.DataFrame, n_rows: int, models: list[str
 
 - [ ] **Step 6: Run evaluation tests and commit**
 
-Run: `pytest tests/test_evaluation.py -v && pytest -q`  
+Run: `pytest tests/test_evaluation.py -v && pytest -q`
 Expected: group-disjointness, OOF coverage, deterministic fold, and metric tests PASS.
 
 ```bash
@@ -1070,7 +1070,7 @@ def test_classification_returns_probabilities_and_thresholds() -> None:
 
 - [ ] **Step 2: Run the focused test and confirm failure**
 
-Run: `pytest tests/test_evaluation.py::test_classification_returns_probabilities_and_thresholds -v`  
+Run: `pytest tests/test_evaluation.py::test_classification_returns_probabilities_and_thresholds -v`
 Expected: FAIL because classification evaluation is undefined.
 
 - [ ] **Step 3: Implement classification metrics**
@@ -1121,7 +1121,7 @@ Run identical outer folds for `logistic_spec(class_weight=None)` and `logistic_s
 
 - [ ] **Step 6: Run tests and commit**
 
-Run: `pytest tests/test_evaluation.py -v && pytest -q`  
+Run: `pytest tests/test_evaluation.py -v && pytest -q`
 Expected: classification probability, threshold, metric, and group-isolation tests PASS.
 
 ```bash
@@ -1173,7 +1173,7 @@ def test_metric_plot_returns_figure() -> None:
 
 - [ ] **Step 2: Run tests and confirm failure**
 
-Run: `pytest tests/test_diagnostics.py tests/test_visualization.py -v`  
+Run: `pytest tests/test_diagnostics.py tests/test_visualization.py -v`
 Expected: FAIL because both modules are missing.
 
 - [ ] **Step 3: Implement diagnostic summaries and residual Moran's I**
@@ -1360,7 +1360,7 @@ def save_figure(fig, path: Path) -> None:
 
 - [ ] **Step 6: Run smoke tests and commit**
 
-Run: `pytest tests/test_diagnostics.py tests/test_visualization.py -v && pytest -q`  
+Run: `pytest tests/test_diagnostics.py tests/test_visualization.py -v && pytest -q`
 Expected: numerical summaries and all plot smoke tests PASS with the noninteractive test backend.
 
 ```bash
@@ -1442,7 +1442,7 @@ Standardize the 12 non-population ACS numeric features. Choose K-Means `k` by ma
 
 - [ ] **Step 5: Run tests and commit**
 
-Run: `pytest tests/test_clustering.py -v && pytest -q`  
+Run: `pytest tests/test_clustering.py -v && pytest -q`
 Expected: grid, determinism, selection, and profile tests PASS.
 
 ```bash
@@ -1543,7 +1543,7 @@ REQUIRED_ARTIFACTS = [
 
 - [ ] **Step 5: Run the fixture integration test and commit**
 
-Run: `pytest tests/test_integration.py -v && pytest -q`  
+Run: `pytest tests/test_integration.py -v && pytest -q`
 Expected: atomic write, manifest, and toy end-to-end tests PASS.
 
 ```bash
@@ -1681,7 +1681,7 @@ print("Submission audit passed")
 
 - [ ] **Step 2: Run static checks and all tests**
 
-Run: `ruff check src scripts tests && pytest --cov=monroe_ml --cov-report=term-missing -q`  
+Run: `ruff check src scripts tests && pytest --cov=monroe_ml --cov-report=term-missing -q`
 Expected: Ruff PASS; all tests PASS; core data, spatial, feature, model, and evaluation modules have exercised paths.
 
 - [ ] **Step 3: Rebuild every artifact in order**
@@ -1712,7 +1712,7 @@ Expected: the PDF compiles from a clean LaTeX build and submission audit prints 
 
 - [ ] **Step 5: Check Git scope before the final commit**
 
-Run: `git status --short && git ls-files | rg 'NYPD|Final Project_Sunny|tmp/|\.codex-work'`  
+Run: `git status --short && git ls-files | rg 'NYPD|Final Project_Sunny|tmp/|\.codex-work'`
 Expected: no large raw CSV, prior PDF, temp render, or `.codex-work` file is tracked.
 
 - [ ] **Step 6: Commit verified final deliverables**
