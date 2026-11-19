@@ -152,9 +152,19 @@ Both models improved on the mean baseline RMSE of 0.476 by about 9%. The remaini
 
 [[FIGURE:regression_metrics.png|Figure 3. Nested NTA-grouped out-of-fold RMSE for seven regression specifications. Forward-BIC OLS and Elastic Net are effectively tied, and every fitted feature model improves on the mean baseline.]]
 
+The fold results put the small differences between models in context. Fold 1 was the hardest for every model, while Fold 3 was generally the easiest. The best feature-based model also changed slightly from fold to fold. The variation caused by changing the held-out NTAs was much larger than the RMSE difference between Forward-BIC OLS and Elastic Net.
+
+[[FIGURE:regression_fold_rmse.png|Figure 4. Outer-fold RMSE values for each model. Circles show the five individual folds and diamonds show pooled out-of-fold RMSE.]]
+
+[[TABLE:fold_rmse]]
+
 The observed-versus-predicted plot shows where the overall metric hides a problem. Forward-BIC OLS follows the dense center of the Gi* distribution but pulls the largest positive z-scores toward the mean. Those extreme tracts are rare, so a squared-error model can have the best overall RMSE while still underpredicting the locations most relevant to hotspot analysis.
 
-[[FIGURE:best_model_scatter.png|Figure 4. Out-of-fold Forward-BIC OLS predictions versus observed Gi* z-scores. The model underpredicts the most extreme positive values.]]
+[[FIGURE:best_model_scatter.png|Figure 5. Out-of-fold Forward-BIC OLS predictions versus observed Gi* z-scores. The model underpredicts the most extreme positive values.]]
+
+The residual map shows where those errors occurred. Positive residuals, shown in red, are tracts where the observed Gi* value was higher than the out-of-fold prediction. Negative residuals, shown in blue, are overpredictions. Large residuals are concentrated in a limited set of tracts rather than spread evenly across the city. This map is descriptive; I did not run a formal residual spatial-autocorrelation test.
+
+[[FIGURE:best_model_residual_map.png|Figure 6. Out-of-fold residuals for Forward-BIC OLS, defined as observed Gi* minus predicted Gi*. Red indicates underprediction and blue indicates overprediction.]]
 
 ### 5.2 Collinearity diagnostics
 
@@ -166,15 +176,17 @@ Log median household income had the highest VIF at 5.30. No vehicle available, r
 
 The full-data Forward-BIC model selected two predictors: no vehicle available and poverty. No vehicle available was selected in all five outer folds. The second selected variable alternated between poverty and unemployment, and one fold also added log population. This pattern suggests that the no-vehicle association is more stable than the choice among several correlated socioeconomic measures.
 
+[[FIGURE:forward_bic_selection_frequency.png|Figure 7. Frequency of Forward-BIC predictor selection across the five outer training samples. Only predictors selected at least once are shown.]]
+
 [[TABLE:coefficient_comparison]]
 
 No vehicle available had a standardized coefficient of 0.165 in Full OLS, 0.179 in Forward-BIC OLS, 0.143 in Ridge, 0.160 in Lasso, and 0.146 in Elastic Net. Poverty remained positive across these models. Renter occupancy was small in Full OLS, smaller under Lasso and Elastic Net, and excluded by Forward BIC. Log household income and bachelor’s degree or higher were already close to zero in Full OLS and were removed by the sparse models.
 
 Lasso retained 6 of 13 coefficients in the full-data fit, while Elastic Net retained 4. Ridge kept all predictors. The path figure makes the different penalties visible. Ridge changes coefficients continuously and keeps them nonzero over the plotted range. Lasso drives weaker coefficients exactly to zero as α increases.
 
-[[FIGURE:coefficient_paths.png|Figure 5. Ridge and Lasso coefficient paths on the standardized feature matrix. Ridge shrinks coefficients smoothly; Lasso produces exact zeros as regularization increases.]]
+[[FIGURE:coefficient_paths.png|Figure 8. Ridge and Lasso coefficient paths on the standardized feature matrix. Ridge shrinks coefficients smoothly; Lasso produces exact zeros as regularization increases.]]
 
-[[FIGURE:coefficient_heatmap.png|Figure 6. Standardized coefficients from the full-data descriptive fits. Forward BIC, Lasso, and Elastic Net are sparse, while Ridge and PCR distribute weight more broadly.]]
+[[FIGURE:coefficient_heatmap.png|Figure 9. Standardized coefficients from the full-data descriptive fits. Forward BIC, Lasso, and Elastic Net are sparse, while Ridge and PCR distribute weight more broadly.]]
 
 The no-vehicle coefficient should not be read as a behavioral or causal effect. It may stand in for dense urban form, transit access, renter concentration, commercial activity, or omitted neighborhood structure. The model only shows that the variable helps predict the Gi* outcome after conditioning on the other included ACS measures.
 

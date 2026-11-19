@@ -256,6 +256,22 @@ def table_flowable(name: str, styles: dict[str, ParagraphStyle]) -> KeepTogether
         )
         caption = "Table 2. Nested NTA-grouped out-of-fold regression performance."
         widths = [1.5 * inch, 0.65 * inch, 0.65 * inch, 0.65 * inch, 0.6 * inch, 1.2 * inch]
+    elif name == "fold_rmse":
+        frame = pd.read_csv(table_dir / "regression_fold_rmse_table.csv")
+        rows = [["Model", "Fold 1", "Fold 2", "Fold 3", "Fold 4", "Fold 5"]]
+        rows.extend(
+            [
+                row.model,
+                f"{row.fold_1:.3f}",
+                f"{row.fold_2:.3f}",
+                f"{row.fold_3:.3f}",
+                f"{row.fold_4:.3f}",
+                f"{row.fold_5:.3f}",
+            ]
+            for row in frame.itertuples()
+        )
+        caption = "Table 3. RMSE in each NTA-grouped outer fold."
+        widths = [1.55 * inch, 0.75 * inch, 0.75 * inch, 0.75 * inch, 0.75 * inch, 0.75 * inch]
     elif name == "diagnostics":
         frame = pd.read_csv(table_dir / "collinearity_diagnostics.csv").head(6)
         summary = pd.read_json(table_dir / "diagnostic_summary.json", typ="series")
@@ -267,7 +283,7 @@ def table_flowable(name: str, styles: dict[str, ParagraphStyle]) -> KeepTogether
         rows.append(
             ["Standardized XᵀX condition number", f"{summary['condition_number']:.2f}"]
         )
-        caption = "Table 3. Collinearity diagnostics. The six largest VIF values are shown."
+        caption = "Table 4. Collinearity diagnostics. The six largest VIF values are shown."
         widths = [3.8 * inch, 1.5 * inch]
     elif name == "coefficient_comparison":
         frame = pd.read_csv(table_dir / "coefficient_focus.csv")
@@ -280,7 +296,7 @@ def table_flowable(name: str, styles: dict[str, ParagraphStyle]) -> KeepTogether
             ]
             for _, row in frame.iterrows()
         )
-        caption = "Table 4. Selected standardized coefficients from full-data descriptive fits."
+        caption = "Table 5. Selected standardized coefficients from full-data descriptive fits."
         widths = [1.45 * inch, 0.75 * inch, 0.95 * inch, 0.65 * inch, 0.65 * inch, 0.85 * inch]
     elif name == "classification":
         row = pd.read_csv(table_dir / "classification_metrics.csv").iloc[0]
@@ -295,7 +311,7 @@ def table_flowable(name: str, styles: dict[str, ParagraphStyle]) -> KeepTogether
                 f"{row.f1:.3f}",
             ],
         ]
-        caption = "Table 5. Hotspot classification results at a 0.5 probability threshold."
+        caption = "Table 6. Hotspot classification results at a 0.5 probability threshold."
         widths = [1.85 * inch, 0.8 * inch, 0.8 * inch, 0.8 * inch, 0.8 * inch, 0.65 * inch]
     else:
         raise ValueError(f"Unknown report table: {name}")

@@ -521,6 +521,26 @@ def add_named_table(doc: Document, name: str) -> None:
             [1.65, 0.72, 0.72, 0.72, 0.65, 1.25],
             "Table 2. Nested NTA-grouped out-of-fold regression performance. Fold SD is the standard deviation of the five outer-fold RMSE values.",
         )
+    elif name == "fold_rmse":
+        frame = pd.read_csv(table_dir / "regression_fold_rmse_table.csv")
+        rows = [["Model", "Fold 1", "Fold 2", "Fold 3", "Fold 4", "Fold 5"]]
+        rows.extend(
+            [
+                row.model,
+                f"{row.fold_1:.3f}",
+                f"{row.fold_2:.3f}",
+                f"{row.fold_3:.3f}",
+                f"{row.fold_4:.3f}",
+                f"{row.fold_5:.3f}",
+            ]
+            for row in frame.itertuples()
+        )
+        add_table(
+            doc,
+            rows,
+            [1.75, 0.78, 0.78, 0.78, 0.78, 0.78],
+            "Table 3. RMSE in each NTA-grouped outer fold. Lower values indicate smaller prediction error.",
+        )
     elif name == "diagnostics":
         frame = pd.read_csv(table_dir / "collinearity_diagnostics.csv").head(6)
         summary = json.loads(
@@ -538,7 +558,7 @@ def add_named_table(doc: Document, name: str) -> None:
             doc,
             rows,
             [4.15, 1.55],
-            "Table 3. Collinearity diagnostics. The six largest VIF values are shown.",
+            "Table 4. Collinearity diagnostics. The six largest VIF values are shown.",
         )
     elif name == "coefficient_comparison":
         frame = pd.read_csv(table_dir / "coefficient_focus.csv")
@@ -555,7 +575,7 @@ def add_named_table(doc: Document, name: str) -> None:
             doc,
             rows,
             [1.65, 0.78, 1.05, 0.72, 0.72, 0.9],
-            "Table 4. Selected standardized coefficients from the full-data descriptive fits. Zero indicates exclusion by a sparse model.",
+            "Table 5. Selected standardized coefficients from the full-data descriptive fits. Zero indicates exclusion by a sparse model.",
         )
     elif name == "classification":
         row = pd.read_csv(table_dir / "classification_metrics.csv").iloc[0]
@@ -574,7 +594,7 @@ def add_named_table(doc: Document, name: str) -> None:
             doc,
             rows,
             [1.75, 0.9, 0.9, 0.9, 0.8, 0.65],
-            "Table 5. Hotspot classification results at a 0.5 probability threshold.",
+            "Table 6. Hotspot classification results at a 0.5 probability threshold.",
         )
     else:
         raise ValueError(f"Unknown report table: {name}")
@@ -703,7 +723,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        default=ROOT / "output" / "docx" / "NYC_Arrest_Hotspot_Final_Project_Revised.docx",
+        default=ROOT / "output" / "docx" / "NYC_Arrest_Hotspot_Final_Project_Visual_Results.docx",
     )
     return parser.parse_args()
 

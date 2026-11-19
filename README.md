@@ -46,7 +46,7 @@ Build the editable Word version from the same report source:
 ```
 
 The Word document is written to
-`output/docx/NYC_Arrest_Hotspot_Final_Project_Revised.docx`.
+`output/docx/NYC_Arrest_Hotspot_Final_Project_Visual_Results.docx`.
 
 ## Validation
 
@@ -60,6 +60,7 @@ The Word document is written to
 This version includes seven regression specifications, nested NTA-grouped
 cross-validation for tuned regression models, Forward-BIC selection, VIF and
 condition-number diagnostics, coefficient paths, a secondary regularized
-logistic classifier, maps, and a reproducible editable report. Residual spatial
-tests, land-use features, classifier calibration, and target-sensitivity
-analyses remain possible extensions.
+logistic classifier, fold-level error comparisons, Forward-BIC selection
+frequency, spatial residual mapping, and a reproducible editable report.
+Residual spatial tests, land-use features, classifier calibration, and
+target-sensitivity analyses remain possible extensions.
