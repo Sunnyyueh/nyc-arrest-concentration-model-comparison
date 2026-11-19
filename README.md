@@ -38,6 +38,15 @@ Build the English report after the analysis finishes:
 The PDF is written to
 `output/pdf/NYC_Arrest_Hotspot_Final_Project_Draft.pdf`.
 
+Build the editable Word version from the same report source:
+
+```bash
+.venv/bin/python scripts/build_docx.py
+```
+
+The Word document is written to
+`output/docx/NYC_Arrest_Hotspot_Final_Project_Editable.docx`.
+
 ## Validation
 
 ```bash
