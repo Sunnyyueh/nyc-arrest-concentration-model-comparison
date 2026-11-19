@@ -1,0 +1,18 @@
+.worktrees/
+.codex-work/
+tmp/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.pyc
+.DS_Store
+
+# Large local source files
+NYPD_Arrests_Data_(Historic)_20261116.csv
+2020_Census_Tracts_20261116.csv
+Final Project_Sunny.pdf
+
+# Generated analysis outputs
+artifacts/
+report/build/
