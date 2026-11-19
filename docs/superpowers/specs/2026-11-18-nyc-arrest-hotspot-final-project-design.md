@@ -152,7 +152,7 @@ For populated tracts, calculate:
 r_i = 1000 \times \frac{c_i}{\mathrm{population}_i}.
 \]
 
-Recompute Gi* from \(r_i\) using the same primary weights. Exclude `total_population` from models for this target because it is the rate denominator. Report the sensitivity as a robustness analysis, with explicit warnings about residential population, daytime activity, and unstable rates in small-population tracts.
+Restrict the geometry to populated tracts, reconstruct Queen-contiguity weights with the same row-standardization and island-repair rules, and compute Gi* from \(r_i\). Exclude `total_population` from models for this target because it is the rate denominator. Report the sensitivity as a robustness analysis, with explicit warnings about residential population, daytime activity, and unstable rates in small-population tracts.
 
 ### Spatial-weights sensitivity
 
