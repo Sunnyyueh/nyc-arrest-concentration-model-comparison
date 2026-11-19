@@ -1,0 +1,19 @@
+Metadata-Version: 2.4
+Name: monroe-ml
+Version: 0.1.0
+Requires-Python: <3.13,>=3.12
+Requires-Dist: pandas>=2.2
+Requires-Dist: numpy>=2.0
+Requires-Dist: geopandas>=1.0
+Requires-Dist: shapely>=2.0
+Requires-Dist: libpysal>=4.12
+Requires-Dist: esda>=2.6
+Requires-Dist: scikit-learn>=1.5
+Requires-Dist: statsmodels>=0.14
+Requires-Dist: matplotlib>=3.9
+Requires-Dist: seaborn>=0.13
+Requires-Dist: pyyaml>=6.0
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"
+Requires-Dist: pytest-cov>=5; extra == "dev"
+Requires-Dist: ruff>=0.7; extra == "dev"
