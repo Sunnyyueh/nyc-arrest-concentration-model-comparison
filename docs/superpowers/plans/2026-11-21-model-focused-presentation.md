@@ -138,7 +138,7 @@ Run:
 ```bash
 test "$(rg -c '^## Slide [0-9]+ —' presentation/model_focused_final_project.md)" -eq 12
 rg -n '0\.433|0\.476|0\.821|0\.018|2,243|13 ACS predictors' presentation/model_focused_final_project.md
-rg -n 'T[B]D|TO[D]O|PLACEHOLDER|FIXME' presentation/model_focused_final_project.md && exit 1 || true
+rg -n 'T[B]D|TO[D]O|PLACEHOL[D]ER|FIXM[E]' presentation/model_focused_final_project.md && exit 1 || true
 ```
 
 Expected: twelve slide sections, all required values found, and no placeholder text.
