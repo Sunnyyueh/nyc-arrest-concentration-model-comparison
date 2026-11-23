@@ -1,6 +1,8 @@
 .worktrees/
 .codex-work/
+.codex-build/
 tmp/
+node_modules
 __pycache__/
 .pytest_cache/
 .ruff_cache/
@@ -9,6 +11,7 @@ build/
 *.egg-info/
 *.pyc
 .DS_Store
+~$*
 
 # Large local source files
 NYPD_Arrests_Data_(Historic)_20261116.csv
