@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
 
 from PIL import Image as PILImage
 from pypdf import PdfReader
@@ -27,7 +27,6 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
-
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = ROOT / "output" / "pdf" / "NYC_Arrest_Hotspot_Project_Study_Guide.pdf"
@@ -202,8 +201,16 @@ def paragraph(text: str, style: ParagraphStyle) -> Paragraph:
 
 
 def section_banner(number: str, title: str, styles: dict[str, ParagraphStyle]) -> Table:
+    title_style = styles["section"]
+    if len(title) > 34:
+        title_style = ParagraphStyle(
+            "section_long",
+            parent=styles["section"],
+            fontSize=14.5,
+            leading=18,
+        )
     table = Table(
-        [[paragraph(number, styles["section"]), paragraph(title, styles["section"])]],
+        [[paragraph(number, styles["section"]), paragraph(title, title_style)]],
         colWidths=[0.48 * inch, 6.58 * inch],
         rowHeights=[0.44 * inch],
     )
@@ -396,10 +403,6 @@ def _cover_footer(canvas: Canvas, document: BaseDocTemplate) -> None:
     canvas.restoreState()
 
 
-def _document() -> tuple[BaseDocTemplate, Frame, Frame]:
-    raise RuntimeError("This helper exists only to document the page-template shape.")
-
-
 def build_pdf(output_path: Path) -> Path:
     fonts = register_fonts()
     styles = make_styles(fonts)
@@ -431,7 +434,12 @@ def build_pdf(output_path: Path) -> Path:
     )
     document.addPageTemplates(
         [
-            PageTemplate(id="Cover", frames=[cover_frame], onPage=_cover_footer),
+            PageTemplate(
+                id="Cover",
+                frames=[cover_frame],
+                onPage=_cover_footer,
+                autoNextPageTemplate="Body",
+            ),
             PageTemplate(id="Body", frames=[body_frame], onPage=_page_footer),
         ]
     )
