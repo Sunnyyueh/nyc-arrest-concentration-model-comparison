@@ -19,5 +19,7 @@ NYPD_Arrests_Data_(Historic)_20261116.csv
 Final Project_Sunny.pdf
 
 # Generated analysis outputs
-artifacts/
+artifacts/*
+!artifacts/figures/
+!artifacts/tables/
 report/build/

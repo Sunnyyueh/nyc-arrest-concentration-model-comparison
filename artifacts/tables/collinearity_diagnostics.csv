@@ -1,0 +1,14 @@
+feature,vif
+log_median_household_income_usd,5.297218168269864
+no_vehicle_available_pct,4.287125764649581
+renter_occupied_pct,4.170183712564501
+bachelors_or_higher_pct,3.738621136129405
+poverty_rate_pct,3.017048522351042
+log_median_gross_rent_usd,2.680019885725366
+public_transit_commute_pct,1.8836988905931427
+gini_index,1.592124417515176
+median_age_years,1.569268907026896
+foreign_born_pct,1.4535299284973093
+unemployment_rate_pct,1.408333359444085
+housing_vacancy_pct,1.264779261829924
+log_total_population,1.166193688250531

@@ -1,0 +1,14 @@
+feature,standardized_log_odds
+renter_occupied_pct,0.5727180517901459
+no_vehicle_available_pct,0.5473177147594813
+poverty_rate_pct,0.5080608665036936
+bachelors_or_higher_pct,0.4262611499128674
+foreign_born_pct,0.3993617740112999
+log_median_gross_rent_usd,0.31955399785842675
+unemployment_rate_pct,0.29793951665201146
+public_transit_commute_pct,-0.16270263115531736
+gini_index,0.16034722055803896
+log_total_population,-0.10859467061570097
+median_age_years,0.06328756082784127
+log_median_household_income_usd,-0.028325323365444872
+housing_vacancy_pct,0.009985037542859546

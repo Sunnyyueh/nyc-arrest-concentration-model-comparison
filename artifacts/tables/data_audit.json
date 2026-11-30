@@ -1,0 +1,12 @@
+{
+  "analysis_year": 2025,
+  "valid_arrests_loaded": 278953,
+  "assigned_arrests": 278930,
+  "unmatched_arrests": 23,
+  "assignment_rate": 0.9999175488343914,
+  "census_tracts": 2325,
+  "acs_matched_tracts": 2325,
+  "modeling_tracts": 2243,
+  "hotspot_tracts": 14,
+  "best_regression_model": "Forward-BIC OLS"
+}

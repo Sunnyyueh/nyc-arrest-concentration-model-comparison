@@ -1,0 +1,5 @@
+{
+  "condition_number": 33.25844367073398,
+  "highest_vif_feature": "log_median_household_income_usd",
+  "highest_vif": 5.297218168269864
+}

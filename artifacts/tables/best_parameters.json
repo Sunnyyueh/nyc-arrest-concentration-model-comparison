@@ -1,0 +1,162 @@
+{
+  "regression": {
+    "Mean Baseline": {
+      "full_fit": {},
+      "outer_folds": [
+        {},
+        {},
+        {},
+        {},
+        {}
+      ]
+    },
+    "Full OLS": {
+      "full_fit": {},
+      "outer_folds": [
+        {},
+        {},
+        {},
+        {},
+        {}
+      ]
+    },
+    "Forward-BIC OLS": {
+      "full_fit": {
+        "selected_features": [
+          "no_vehicle_available_pct",
+          "poverty_rate_pct"
+        ]
+      },
+      "outer_folds": [
+        {
+          "selected_features": [
+            "no_vehicle_available_pct",
+            "poverty_rate_pct",
+            "log_total_population"
+          ]
+        },
+        {
+          "selected_features": [
+            "no_vehicle_available_pct",
+            "unemployment_rate_pct"
+          ]
+        },
+        {
+          "selected_features": [
+            "no_vehicle_available_pct",
+            "poverty_rate_pct"
+          ]
+        },
+        {
+          "selected_features": [
+            "no_vehicle_available_pct",
+            "poverty_rate_pct"
+          ]
+        },
+        {
+          "selected_features": [
+            "no_vehicle_available_pct",
+            "unemployment_rate_pct"
+          ]
+        }
+      ]
+    },
+    "Ridge": {
+      "full_fit": {
+        "model__alpha": 100.0
+      },
+      "outer_folds": [
+        {
+          "model__alpha": 100.0
+        },
+        {
+          "model__alpha": 100.0
+        },
+        {
+          "model__alpha": 100.0
+        },
+        {
+          "model__alpha": 100.0
+        },
+        {
+          "model__alpha": 100.0
+        }
+      ]
+    },
+    "Lasso": {
+      "full_fit": {
+        "model__alpha": 0.01
+      },
+      "outer_folds": [
+        {
+          "model__alpha": 0.01
+        },
+        {
+          "model__alpha": 0.05
+        },
+        {
+          "model__alpha": 0.05
+        },
+        {
+          "model__alpha": 0.05
+        },
+        {
+          "model__alpha": 0.01
+        }
+      ]
+    },
+    "Elastic Net": {
+      "full_fit": {
+        "model__alpha": 0.05,
+        "model__l1_ratio": 0.5
+      },
+      "outer_folds": [
+        {
+          "model__alpha": 0.05,
+          "model__l1_ratio": 0.5
+        },
+        {
+          "model__alpha": 0.05,
+          "model__l1_ratio": 0.5
+        },
+        {
+          "model__alpha": 0.05,
+          "model__l1_ratio": 0.75
+        },
+        {
+          "model__alpha": 0.05,
+          "model__l1_ratio": 0.75
+        },
+        {
+          "model__alpha": 0.05,
+          "model__l1_ratio": 0.25
+        }
+      ]
+    },
+    "PCR": {
+      "full_fit": {
+        "pca__n_components": 12
+      },
+      "outer_folds": [
+        {
+          "pca__n_components": 4
+        },
+        {
+          "pca__n_components": 4
+        },
+        {
+          "pca__n_components": 4
+        },
+        {
+          "pca__n_components": 4
+        },
+        {
+          "pca__n_components": 12
+        }
+      ]
+    }
+  },
+  "classification": {
+    "model__C": 0.01
+  }
+}

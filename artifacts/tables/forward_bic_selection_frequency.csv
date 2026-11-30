@@ -1,0 +1,5 @@
+feature,fold_count,total_folds
+no_vehicle_available_pct,5,5
+poverty_rate_pct,3,5
+unemployment_rate_pct,2,5
+log_total_population,1,5
