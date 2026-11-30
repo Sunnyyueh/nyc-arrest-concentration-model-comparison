@@ -196,7 +196,9 @@ def set_cell_shading(cell, fill: str) -> None:
     shading.set(qn("w:fill"), fill)
 
 
-def set_cell_margins(cell, top: int = 90, start: int = 100, bottom: int = 90, end: int = 100) -> None:
+def set_cell_margins(
+    cell, top: int = 90, start: int = 100, bottom: int = 90, end: int = 100
+) -> None:
     properties = cell._tc.get_or_add_tcPr()
     margins = properties.first_child_found_in("w:tcMar")
     if margins is None:
@@ -393,6 +395,28 @@ def equation_parts(source: str) -> list[OxmlElement]:
             sup(residual, [math_run("2")]),
         ]
 
+    if source.startswith("BIC ="):
+        return [
+            math_run("BIC", normal=True),
+            math_run(" = n "),
+            math_run("ln", normal=True),
+            math_run("(RSS/n) + k "),
+            math_run("ln", normal=True),
+            math_run("(n)"),
+        ]
+
+    if source.startswith("Z_K ="):
+        return [
+            sub([math_run("Z")], [math_run("K")]),
+            math_run(" = X"),
+            sub([math_run("W")], [math_run("K")]),
+            math_run(",    y = "),
+            sub([math_run("β")], [math_run("0")]),
+            math_run(" + "),
+            sub([math_run("Z")], [math_run("K")]),
+            math_run("γ + ε"),
+        ]
+
     objective = [
         math_run("arg ", normal=True),
         sub([math_run("min", normal=True)], [math_run("β")]),
@@ -543,17 +567,13 @@ def add_named_table(doc: Document, name: str) -> None:
         )
     elif name == "diagnostics":
         frame = pd.read_csv(table_dir / "collinearity_diagnostics.csv").head(6)
-        summary = json.loads(
-            (table_dir / "diagnostic_summary.json").read_text(encoding="utf-8")
-        )
+        summary = json.loads((table_dir / "diagnostic_summary.json").read_text(encoding="utf-8"))
         rows = [["Diagnostic item", "Value"]]
         rows.extend(
             [FEATURE_LABELS.get(row.feature, row.feature), f"VIF {row.vif:.2f}"]
             for row in frame.itertuples()
         )
-        rows.append(
-            ["Standardized XᵀX condition number", f"{summary['condition_number']:.2f}"]
-        )
+        rows.append(["Standardized XᵀX condition number", f"{summary['condition_number']:.2f}"])
         add_table(
             doc,
             rows,
@@ -712,7 +732,9 @@ def markdown_to_docx(source: Path, output: Path) -> None:
     flush_paragraph()
 
     for section in document.sections:
-        section.start_type = WD_SECTION.NEW_PAGE if section is not document.sections[0] else section.start_type
+        section.start_type = (
+            WD_SECTION.NEW_PAGE if section is not document.sections[0] else section.start_type
+        )
     output.parent.mkdir(parents=True, exist_ok=True)
     document.save(output)
 

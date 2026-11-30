@@ -1,4 +1,4 @@
-# NYC Arrest Hotspot Statistical Learning Project
+# NYC Arrest Concentration Model Comparison
 
 This project uses 2020–2024 ACS census-tract characteristics to explain and
 predict 2025 New York City arrest concentrations. The primary outcome is a
@@ -13,45 +13,61 @@ treated as records of police activity, not as a direct measure of all crime.
 - Principal-components regression
 - Logistic regression for hotspot classification
 
-## Run
+## Data
+
+The raw CSV files are not committed because the NYPD arrest file is large. Download or prepare:
+
+- NYPD Arrests Data (Historic), filtered by the pipeline to calendar year 2025;
+- NYC 2020 Census Tracts;
+- 2020-2024 ACS five-year tract estimates prepared with the variables listed in the report.
+
+Place the files at the paths configured in `config/project.yaml`. The public data sources and the
+exact feature definitions are cited in the final report.
+
+## Reproduce the analysis
 
 Create a Python 3.12 environment and install the package:
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/pip install ".[dev]"
+.venv/bin/python -m pip install -e ".[dev]"
 ```
 
 Place the three source CSV files at the paths configured in
 `config/project.yaml`, then run the complete analysis:
 
 ```bash
-.venv/bin/python scripts/run_analysis.py --config config/project.yaml
+PYTHONPATH=src .venv/bin/python scripts/run_analysis.py --config config/project.yaml
 ```
 
-Generated tables, figures, and the modeling dataset are written to `artifacts/`.
-Build the English report after the analysis finishes:
+Generated tables, figures, model parameters, predictions, and the modeling dataset are written to
+`artifacts/`. These generated files are ignored by Git because they can be reproduced from the
+source data and code.
+
+Build the final editable report after the analysis finishes:
 
 ```bash
-.venv/bin/python scripts/build_report.py
+PYTHONPATH=src:. .venv/bin/python scripts/build_student_report.py
 ```
 
-The PDF is written to
-`output/pdf/NYC_Arrest_Hotspot_Final_Project_Draft.pdf`.
+The Word file is written to
+`output/docx/NYC_Arrest_Hotspot_Final_Project_Student_Style.docx`.
 
-Build the editable Word version from the same report source:
+To regenerate the submission PDF with LibreOffice:
 
 ```bash
-.venv/bin/python scripts/build_docx.py
+mkdir -p output/pdf
+libreoffice --headless --convert-to pdf \
+  --outdir output/pdf \
+  output/docx/NYC_Arrest_Hotspot_Final_Project_Student_Style.docx
 ```
 
-The Word document is written to
-`output/docx/NYC_Arrest_Hotspot_Final_Project_Visual_Results.docx`.
+The verified final Word and PDF files are included in `output/` for convenient review.
 
 ## Validation
 
 ```bash
-.venv/bin/pytest -q
+PYTHONPATH=src:. .venv/bin/python -m pytest -q
 .venv/bin/ruff check src tests scripts
 ```
 
@@ -64,3 +80,20 @@ logistic classifier, fold-level error comparisons, Forward-BIC selection
 frequency, spatial residual mapping, and a reproducible editable report.
 Residual spatial tests, land-use features, classifier calibration, and
 target-sensitivity analyses remain possible extensions.
+
+## Repository structure
+
+- `src/monroe_ml/`: data loading, feature construction, spatial statistics, models, and figures;
+- `scripts/run_analysis.py`: complete analysis entry point;
+- `scripts/build_student_report.py`: final Word report builder;
+- `report/final_report_student_style.md`: report text source;
+- `config/project.yaml`: input paths, analysis year, and random seed;
+- `tests/`: unit and report-generation tests;
+- `output/`: verified final report files.
+
+## Main finding
+
+Forward-BIC OLS and Elastic Net were practically tied, with pooled out-of-fold RMSE values of
+0.43264 and 0.43281. Both improved on the mean baseline, but the best out-of-fold R-squared was
+only 0.169. The ACS variables therefore provide a modest predictive signal but do not explain most
+of the spatial variation in the 2025 arrest-concentration outcome.
