@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from monroe_ml.data import ACS_FEATURES
+from nyc_arrest_project.data import ACS_FEATURES
 
 LOG_FEATURES = {
     "total_population": "log_total_population",

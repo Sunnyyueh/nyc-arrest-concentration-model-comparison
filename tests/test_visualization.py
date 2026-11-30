@@ -4,7 +4,7 @@ import geopandas as gpd
 import pandas as pd
 from shapely.geometry import box
 
-from monroe_ml.visualization import (
+from nyc_arrest_project.visualization import (
     save_fold_rmse_plot,
     save_residual_map,
     save_selection_frequency,

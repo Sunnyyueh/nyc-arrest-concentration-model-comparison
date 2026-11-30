@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from monroe_ml.config import load_config
+from nyc_arrest_project.config import load_config
 
 
 def test_load_config_resolves_source_and_output_roots(tmp_path: Path) -> None:

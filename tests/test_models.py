@@ -3,9 +3,9 @@ import json
 import numpy as np
 import pandas as pd
 
-from monroe_ml.data import ACS_FEATURES
-from monroe_ml.features import MODEL_FEATURES, prepare_modeling_frame
-from monroe_ml.models import (
+from nyc_arrest_project.data import ACS_FEATURES
+from nyc_arrest_project.features import MODEL_FEATURES, prepare_modeling_frame
+from nyc_arrest_project.models import (
     ForwardBICSelector,
     compute_collinearity_diagnostics,
     compute_regularization_paths,

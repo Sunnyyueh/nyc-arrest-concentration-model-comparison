@@ -4,7 +4,7 @@ import geopandas as gpd
 import pandas as pd
 from shapely.geometry import box
 
-from monroe_ml.data import (
+from nyc_arrest_project.data import (
     ACS_FEATURES,
     aggregate_arrests_by_tract,
     load_acs,

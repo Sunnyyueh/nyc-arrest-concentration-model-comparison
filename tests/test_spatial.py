@@ -2,7 +2,7 @@ import geopandas as gpd
 import numpy as np
 from shapely.geometry import box
 
-from monroe_ml.spatial import build_queen_weights, compute_local_g
+from nyc_arrest_project.spatial import build_queen_weights, compute_local_g
 
 
 def _grid() -> gpd.GeoDataFrame:
