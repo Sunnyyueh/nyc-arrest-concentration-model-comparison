@@ -41,7 +41,8 @@ PYTHONPATH=src .venv/bin/python scripts/run_analysis.py --config config/project.
 ```
 
 Generated tables, figures, model parameters, predictions, and the modeling dataset are written to
-`artifacts/`. These generated files are ignored by Git because they can be reproduced from the
+`artifacts/`. Report-ready figures and summary tables are committed so the included reports can be
+rebuilt after cloning. Larger intermediate files remain ignored and can be regenerated from the
 source data and code.
 
 Build the final editable report after the analysis finishes:
