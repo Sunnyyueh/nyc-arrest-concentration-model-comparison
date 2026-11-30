@@ -1,10 +1,9 @@
-source_root: ../../..
+source_root: ..
 output_root: ..
 analysis_year: 2025
 seed: 42
 paths:
-  arrests: NYPD_Arrests_Data_(Historic)_20261116.csv
-  tracts: 2020_Census_Tracts_20261116.csv
-  acs: outputs/acs_2020_2024_nyc_20261118/acs_2020_2024_nyc_tract_features.csv
+  arrests: data/nypd_arrests_2025.csv
+  tracts: data/2020_census_tracts.csv
+  acs: data/acs_2020_2024_nyc_tract_features.csv
   artifacts: artifacts
-

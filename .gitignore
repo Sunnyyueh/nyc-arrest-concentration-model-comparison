@@ -13,22 +13,17 @@ build/
 .DS_Store
 ~$*
 
-# Local working notes and presentation-study materials
+# Non-analysis working materials
 docs/
-scripts/build_presentation.mjs
-scripts/build_*guide*.py
-scripts/build_presentation_explanation_pdf.py
-scripts/build_short_presentation_script.py
-scripts/build_simple_model_comparison_image.py
+output/
+presentation/
+report/
+scripts/build_*.py
+scripts/build_*.mjs
+tests/test_*report*.py
 tests/test_*guide*.py
 tests/test_*presentation*.py
-tests/test_short_presentation_script.py
 tests/test_simple_model_comparison_image.py
-output/docx/*Visual_Results.docx
-output/pdf/*Guide*.pdf
-output/pdf/*Script*.pdf
-output/png/
-output/pptx/.validated/
 
 # Large local source files
 NYPD_Arrests_Data_(Historic)_20261116.csv
@@ -39,4 +34,3 @@ Final Project_Sunny.pdf
 artifacts/*
 !artifacts/figures/
 !artifacts/tables/
-report/build/
