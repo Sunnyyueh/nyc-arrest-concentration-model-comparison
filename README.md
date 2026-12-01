@@ -1,96 +1,60 @@
 # NYC Arrest Concentration Model Comparison
 
-This project uses 2020–2024 ACS census-tract characteristics to explain and
-predict 2025 New York City arrest concentrations. The primary outcome is a
-local Getis–Ord Gi* z-score computed from tract arrest counts. Arrests are
-treated as records of police activity, not as a direct measure of all crime.
+This project compares several regression models for census-tract arrest
+concentration in New York City. One row in the modeling data is one census
+tract. The outcome is the 2025 Local Getis-Ord Gi* z-score calculated from
+arrest counts. The predictors are 13 tract-level variables from the 2020–2024
+ACS 5-year estimates.
 
-## Core models
+## Files
 
-- Mean-only prediction baseline
-- Full ordinary least squares and Forward-BIC OLS
-- Ridge, Lasso, and Elastic Net
-- Principal-components regression
-- Logistic regression for hotspot classification
+- `prepare_data.py` assigns 2025 arrests to census tracts, joins the ACS data,
+  calculates Local Gi*, and creates the modeling data.
+- `compare_models.py` compares the models with NTA-grouped cross-validation and
+  saves the result tables.
+- `make_figures.py` creates the maps and model comparison figures.
+- `data/` contains the three input files needed to run the analysis.
+- `artifacts/` contains the result tables and figures.
 
-## Data
+## Run the project
 
-The repository includes the three prepared public input files required by the analysis:
-
-- `data/nypd_arrests_2025.csv`: 278,953 valid 2025 arrest records containing only arrest date,
-  latitude, and longitude;
-- `data/2020_census_tracts.csv`: 2,325 NYC census tracts with borough, NTA, and geometry;
-- `data/acs_2020_2024_nyc_tract_features.csv`: 2,325 tract-level ACS records with the 13
-  model features.
-
-The original 1.4 GB NYPD historical file is not committed. The included 2025 subset removes all
-unused arrest fields and is sufficient to reproduce the analysis.
-
-## Reproduce the analysis
-
-Create a Python 3.12 environment and install the package:
+This project was run with Python 3.12.
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/python -m pip install -e ".[dev]"
+.venv/bin/python -m pip install -r requirements.txt
 ```
 
-Run the analysis in three steps. The first step assigns arrests to census tracts,
-joins the ACS variables, and calculates the Local Gi* outcome:
+Run the three files in this order:
 
 ```bash
-PYTHONPATH=src .venv/bin/python scripts/prepare_data.py --config config/project.yaml
+.venv/bin/python prepare_data.py
+.venv/bin/python compare_models.py
+.venv/bin/python make_figures.py
 ```
 
-The second step fits the regression and classification models and saves their
-out-of-fold predictions, metrics, coefficients, and selected settings:
+The first file can also be run with fewer Gi* permutations for a quick check:
 
 ```bash
-PYTHONPATH=src .venv/bin/python scripts/fit_models.py --config config/project.yaml
+.venv/bin/python prepare_data.py --permutations 9
 ```
 
-The third step creates the maps and model-comparison figures from the saved results:
+## Models compared
 
-```bash
-PYTHONPATH=src .venv/bin/python scripts/make_figures.py --config config/project.yaml
-```
+The main comparison includes a mean baseline, Full OLS, Forward-BIC OLS,
+Ridge, Lasso, Elastic Net, and principal components regression (PCR). I used
+five outer folds grouped by NTA, so census tracts from the same NTA stay in the
+same fold. Ridge, Lasso, Elastic Net, and PCR use three inner grouped folds to
+choose their tuning values. A logistic regression is included as a secondary
+analysis of the hotspot label.
 
-All intermediate data, tables, figures, model parameters, and predictions are
-written to `artifacts/`. Result figures and summary tables are committed for
-review. Larger intermediate modeling files remain ignored because the three
-commands regenerate them.
+## Main result
 
-## Validation
+Forward-BIC OLS and Elastic Net had almost the same out-of-fold RMSE: 0.43264
+and 0.43281. Both were better than the mean baseline, but the best out-of-fold
+R-squared was 0.169. The ACS variables help predict broad differences between
+tracts, but most of the tract-level variation is still not explained by these
+variables.
 
-```bash
-PYTHONPATH=src:. .venv/bin/python -m pytest -q
-.venv/bin/ruff check src tests scripts
-```
-
-## Current scope
-
-This version includes seven regression specifications, nested NTA-grouped
-cross-validation for tuned regression models, Forward-BIC selection, VIF and
-condition-number diagnostics, coefficient paths, a secondary regularized
-logistic classifier, fold-level error comparisons, Forward-BIC selection
-frequency, and spatial residual mapping.
-Residual spatial tests, land-use features, classifier calibration, and
-target-sensitivity analyses remain possible extensions.
-
-## Repository structure
-
-- `src/nyc_arrest_project/`: shared data, feature, spatial, model, and figure functions;
-- `scripts/prepare_data.py`: arrest aggregation, ACS merge, Local Gi*, and modeling cohort;
-- `scripts/fit_models.py`: grouped cross-validation, model comparison, and numeric results;
-- `scripts/make_figures.py`: maps and model-comparison figures built from saved results;
-- `data/`: prepared arrest, tract, and ACS inputs required by the analysis;
-- `config/project.yaml`: input paths, analysis year, and random seed;
-- `tests/`: unit tests for configuration, data, models, spatial statistics, and figures;
-- `artifacts/tables/` and `artifacts/figures/`: generated model results.
-
-## Main finding
-
-Forward-BIC OLS and Elastic Net were practically tied, with pooled out-of-fold RMSE values of
-0.43264 and 0.43281. Both improved on the mean baseline, but the best out-of-fold R-squared was
-only 0.169. The ACS variables therefore provide a modest predictive signal but do not explain most
-of the spatial variation in the 2025 arrest-concentration outcome.
+The input arrest file contains only the date and coordinates needed for this
+analysis. It is a 2025 subset of the larger NYPD historical file.

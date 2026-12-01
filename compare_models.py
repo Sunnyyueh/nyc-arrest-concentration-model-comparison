@@ -1,5 +1,13 @@
+#!/usr/bin/env python3
+"""Fit the course models and compare them with grouped cross-validation."""
+
+import argparse
+import json
+import re
+from collections import Counter
 from dataclasses import dataclass
 
+import geopandas as gpd
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
@@ -7,7 +15,13 @@ from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.decomposition import PCA
 from sklearn.dummy import DummyRegressor
 from sklearn.impute import SimpleImputer
-from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, LogisticRegression, Ridge
+from sklearn.linear_model import (
+    ElasticNet,
+    Lasso,
+    LinearRegression,
+    LogisticRegression,
+    Ridge,
+)
 from sklearn.metrics import (
     average_precision_score,
     f1_score,
@@ -28,6 +42,11 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.utils.validation import check_array, check_is_fitted, check_X_y
 from statsmodels.stats.outliers_influence import variance_inflation_factor
+
+from prepare_data import ARTIFACTS_DIR, MODEL_FEATURES
+
+PREPARED_DATA_DIR = ARTIFACTS_DIR / "data"
+TABLE_DIR = ARTIFACTS_DIR / "tables"
 
 
 @dataclass
@@ -54,7 +73,7 @@ class CollinearityDiagnostics:
 
 
 class ForwardBICSelector(TransformerMixin, BaseEstimator):
-    """Select columns by greedy forward minimization of OLS BIC."""
+    """Select predictors by adding the variable that gives the lowest OLS BIC."""
 
     def __init__(self, min_features: int = 1, tolerance: float = 1e-8) -> None:
         self.min_features = min_features
@@ -100,13 +119,15 @@ class ForwardBICSelector(TransformerMixin, BaseEstimator):
         return features[:, self.selected_indices_]
 
 
+# 1. Model definitions and diagnostics
 def _standardized_matrix(features: pd.DataFrame) -> np.ndarray:
     imputed = SimpleImputer(strategy="median").fit_transform(features)
     return StandardScaler().fit_transform(imputed)
 
 
-def compute_collinearity_diagnostics(features: pd.DataFrame) -> CollinearityDiagnostics:
-    """Calculate VIF and the standardized cross-product condition number."""
+def compute_collinearity_diagnostics(
+    features: pd.DataFrame,
+) -> CollinearityDiagnostics:
     standardized = _standardized_matrix(features)
     vif_values = [
         float(variance_inflation_factor(standardized, column))
@@ -122,7 +143,6 @@ def compute_regularization_paths(
     target: pd.Series,
     alphas: np.ndarray | None = None,
 ) -> pd.DataFrame:
-    """Fit standardized Ridge and Lasso paths for coefficient interpretation."""
     alpha_values = np.logspace(-4, 3, 30) if alphas is None else np.asarray(alphas)
     standardized = _standardized_matrix(features)
     rows: list[dict[str, str | float]] = []
@@ -137,7 +157,9 @@ def compute_regularization_paths(
                     "feature": feature,
                     "coefficient": float(coefficient),
                 }
-                for feature, coefficient in zip(features.columns, model.coef_, strict=True)
+                for feature, coefficient in zip(
+                    features.columns, model.coef_, strict=True
+                )
             )
     return pd.DataFrame(rows)
 
@@ -145,7 +167,6 @@ def compute_regularization_paths(
 def extract_standardized_coefficients(
     fitted_models: dict[str, BaseEstimator], feature_names: list[str]
 ) -> pd.DataFrame:
-    """Return coefficients on the standardized feature scale, including PCR back-projection."""
     result: dict[str, np.ndarray | list[str]] = {"feature": feature_names}
     for name, fitted in fitted_models.items():
         if name == "Mean Baseline":
@@ -179,12 +200,18 @@ def _base_steps() -> list[tuple[str, BaseEstimator]]:
 
 
 def _regression_specs(compact: bool) -> dict[str, tuple[Pipeline, dict]]:
-    regularization = [1.0] if compact else [0.1, 1.0, 10.0, 100.0]
-    sparse_alpha = [0.01] if compact else [0.001, 0.01, 0.05, 0.1]
-    components = [4] if compact else [4, 6, 8, 10, 12]
+    ridge_values = [1.0] if compact else [0.1, 1.0, 10.0, 100.0]
+    sparse_values = [0.01] if compact else [0.001, 0.01, 0.05, 0.1]
+    component_values = [4] if compact else [4, 6, 8, 10, 12]
     return {
-        "Mean Baseline": (Pipeline([("model", DummyRegressor(strategy="mean"))]), {}),
-        "Full OLS": (Pipeline([*_base_steps(), ("model", LinearRegression())]), {}),
+        "Mean Baseline": (
+            Pipeline([("model", DummyRegressor(strategy="mean"))]),
+            {},
+        ),
+        "Full OLS": (
+            Pipeline([*_base_steps(), ("model", LinearRegression())]),
+            {},
+        ),
         "Forward-BIC OLS": (
             Pipeline(
                 [
@@ -197,16 +224,16 @@ def _regression_specs(compact: bool) -> dict[str, tuple[Pipeline, dict]]:
         ),
         "Ridge": (
             Pipeline([*_base_steps(), ("model", Ridge())]),
-            {"model__alpha": regularization},
+            {"model__alpha": ridge_values},
         ),
         "Lasso": (
             Pipeline([*_base_steps(), ("model", Lasso(max_iter=20_000))]),
-            {"model__alpha": sparse_alpha},
+            {"model__alpha": sparse_values},
         ),
         "Elastic Net": (
             Pipeline([*_base_steps(), ("model", ElasticNet(max_iter=20_000))]),
             {
-                "model__alpha": sparse_alpha,
+                "model__alpha": sparse_values,
                 "model__l1_ratio": [0.5] if compact else [0.25, 0.5, 0.75],
             },
         ),
@@ -218,7 +245,7 @@ def _regression_specs(compact: bool) -> dict[str, tuple[Pipeline, dict]]:
                     ("model", LinearRegression()),
                 ]
             ),
-            {"pca__n_components": components},
+            {"pca__n_components": component_values},
         ),
     }
 
@@ -248,7 +275,9 @@ def _fit_regression_estimator(
     return search.best_estimator_, dict(search.best_params_)
 
 
-def _model_complexity(name: str, fitted: BaseEstimator, feature_count: int) -> str:
+def _model_complexity(
+    name: str, fitted: BaseEstimator, feature_count: int
+) -> str:
     if name == "Mean Baseline":
         return "1 mean"
     if name == "Forward-BIC OLS":
@@ -273,6 +302,7 @@ def _selection_details(
     return {"selected_features": [feature_names[index] for index in selected]}
 
 
+# 2. Five outer NTA-grouped folds compare each regression model
 def evaluate_regression_models(
     features: pd.DataFrame,
     target: pd.Series,
@@ -315,7 +345,11 @@ def evaluate_regression_models(
                     "model": name,
                     "fold": fold_number,
                     "rmse": float(
-                        np.sqrt(mean_squared_error(target.iloc[test_index], fold_prediction))
+                        np.sqrt(
+                            mean_squared_error(
+                                target.iloc[test_index], fold_prediction
+                            )
+                        )
                     ),
                 }
             )
@@ -362,6 +396,7 @@ def evaluate_regression_models(
     )
 
 
+# 3. Logistic regression is a secondary check for the hotspot label
 def evaluate_classification(
     features: pd.DataFrame,
     target: pd.Series,
@@ -386,7 +421,9 @@ def evaluate_classification(
     )
     search = GridSearchCV(
         pipeline,
-        param_grid={"model__C": [1.0] if compact_grid else [0.01, 0.1, 1.0, 10.0]},
+        param_grid={
+            "model__C": [1.0] if compact_grid else [0.01, 0.1, 1.0, 10.0]
+        },
         scoring="average_precision",
         cv=folds,
         n_jobs=-1,
@@ -416,7 +453,188 @@ def evaluate_classification(
     )
     return ClassificationEvaluation(
         metrics=metrics,
-        predictions=pd.Series(probabilities, index=features.index, name="hotspot_probability"),
+        predictions=pd.Series(
+            probabilities, index=features.index, name="hotspot_probability"
+        ),
         best_params=search.best_params_,
         fitted_model=search.best_estimator_,
     )
+
+
+# 4. Small helpers for the saved result tables
+def prediction_column_name(model_name: str) -> str:
+    short_name = re.sub(r"[^a-z0-9]+", "_", model_name.lower()).strip("_")
+    return f"pred_{short_name}"
+
+
+def build_fold_rmse_table(
+    model_metrics: pd.DataFrame,
+    fold_metrics: pd.DataFrame,
+) -> pd.DataFrame:
+    model_order = model_metrics["model"].tolist()
+    table = fold_metrics.pivot(index="model", columns="fold", values="rmse")
+    table = table.reindex(model_order).reset_index()
+    return table.rename(
+        columns={fold: f"fold_{fold}" for fold in fold_metrics["fold"].unique()}
+    )
+
+
+def build_selection_frequency(
+    best_parameters: dict[str, dict],
+    feature_names: list[str],
+) -> pd.DataFrame:
+    outer_folds = best_parameters["Forward-BIC OLS"]["outer_folds"]
+    counts = Counter(
+        feature
+        for fold in outer_folds
+        for feature in fold.get("selected_features", [])
+    )
+    rows = [
+        {
+            "feature": feature,
+            "fold_count": counts[feature],
+            "total_folds": len(outer_folds),
+        }
+        for feature in feature_names
+        if counts[feature] > 0
+    ]
+    return pd.DataFrame(rows).sort_values(
+        ["fold_count", "feature"], ascending=[False, True], ignore_index=True
+    )
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Compare the regression models and save their results."
+    )
+    return parser.parse_args()
+
+
+# 5. Run the complete model comparison and save the result tables
+def main() -> None:
+    parse_args()
+    TABLE_DIR.mkdir(parents=True, exist_ok=True)
+
+    input_path = PREPARED_DATA_DIR / "modeling_input.parquet"
+    if not input_path.exists():
+        raise FileNotFoundError(
+            f"Missing {input_path}. Run prepare_data.py first."
+        )
+
+    model_data = gpd.read_parquet(input_path)
+    model_features = model_data[MODEL_FEATURES]
+    nta_groups = model_data["nta_name"].fillna(model_data["borough"])
+
+    regression_results = evaluate_regression_models(
+        model_features,
+        model_data["gi_zscore"],
+        nta_groups,
+    )
+    classification_results = evaluate_classification(
+        model_features,
+        model_data["hotspot_label"],
+        nta_groups,
+    )
+
+    for model_name, predictions in regression_results.predictions.items():
+        model_data[prediction_column_name(model_name)] = predictions
+    model_data["hotspot_probability"] = classification_results.predictions
+
+    best_model = str(regression_results.metrics.iloc[0]["model"])
+    model_data["best_model_oof_residual"] = (
+        model_data["gi_zscore"] - regression_results.predictions[best_model]
+    )
+
+    coefficients = extract_standardized_coefficients(
+        regression_results.fitted_models, MODEL_FEATURES
+    )
+    collinearity = compute_collinearity_diagnostics(model_features)
+    coefficient_paths = compute_regularization_paths(
+        model_features,
+        model_data["gi_zscore"],
+    )
+    logistic_coefficients = extract_logistic_coefficients(
+        classification_results.fitted_model, MODEL_FEATURES
+    )
+    fold_rmse = build_fold_rmse_table(
+        regression_results.metrics,
+        regression_results.fold_metrics,
+    )
+    selection_frequency = build_selection_frequency(
+        regression_results.best_params,
+        MODEL_FEATURES,
+    )
+
+    focus_features = [
+        "no_vehicle_available_pct",
+        "renter_occupied_pct",
+        "poverty_rate_pct",
+        "log_median_household_income_usd",
+        "bachelors_or_higher_pct",
+    ]
+    coefficient_focus = (
+        coefficients.set_index("feature").loc[focus_features].reset_index()
+    )
+
+    model_data.drop(columns="geometry").to_csv(
+        PREPARED_DATA_DIR / "tract_modeling_data.csv", index=False
+    )
+    model_data.to_parquet(
+        PREPARED_DATA_DIR / "tract_modeling_data.parquet", index=False
+    )
+    regression_results.metrics.to_csv(
+        TABLE_DIR / "regression_metrics.csv", index=False
+    )
+    regression_results.fold_metrics.to_csv(
+        TABLE_DIR / "regression_fold_metrics.csv", index=False
+    )
+    fold_rmse.to_csv(TABLE_DIR / "regression_fold_rmse_table.csv", index=False)
+    selection_frequency.to_csv(
+        TABLE_DIR / "forward_bic_selection_frequency.csv", index=False
+    )
+    classification_results.metrics.to_csv(
+        TABLE_DIR / "classification_metrics.csv", index=False
+    )
+    coefficients.to_csv(TABLE_DIR / "regression_coefficients.csv", index=False)
+    coefficient_focus.to_csv(TABLE_DIR / "coefficient_focus.csv", index=False)
+    coefficient_paths.to_csv(TABLE_DIR / "coefficient_paths.csv", index=False)
+    collinearity.vif.sort_values("vif", ascending=False).to_csv(
+        TABLE_DIR / "collinearity_diagnostics.csv", index=False
+    )
+    logistic_coefficients.to_csv(
+        TABLE_DIR / "logistic_coefficients.csv", index=False
+    )
+
+    highest_vif = collinearity.vif.sort_values("vif", ascending=False).iloc[0]
+    diagnostic_summary = {
+        "condition_number": collinearity.condition_number,
+        "highest_vif_feature": str(highest_vif["feature"]),
+        "highest_vif": float(highest_vif["vif"]),
+    }
+    (TABLE_DIR / "diagnostic_summary.json").write_text(
+        json.dumps(diagnostic_summary, indent=2), encoding="utf-8"
+    )
+
+    best_parameters = {
+        "regression": regression_results.best_params,
+        "classification": classification_results.best_params,
+    }
+    (TABLE_DIR / "best_parameters.json").write_text(
+        json.dumps(best_parameters, indent=2, default=str), encoding="utf-8"
+    )
+
+    data_summary = json.loads(
+        (PREPARED_DATA_DIR / "data_summary.json").read_text(encoding="utf-8")
+    )
+    data_summary["best_regression_model"] = best_model
+    (TABLE_DIR / "data_audit.json").write_text(
+        json.dumps(data_summary, indent=2), encoding="utf-8"
+    )
+
+    print(json.dumps(data_summary, indent=2))
+    print(regression_results.metrics.to_string(index=False))
+    print(classification_results.metrics.to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()

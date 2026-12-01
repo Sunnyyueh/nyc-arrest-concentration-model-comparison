@@ -18,6 +18,10 @@ docs/
 output/
 presentation/
 report/
+config/
+src/
+scripts/
+tests/
 scripts/build_*.py
 scripts/build_*.mjs
 tests/test_*report*.py
